@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+<title>Docs · BOUNTY ($BNTY)</title>
+<meta name="description" content="How the BOUNTY pilot works: listing rules, payments and disputes, wallet security, risk disclosures, FAQ and the pre-launch checklist.">
+</head>
+<body>
+<!-- @chrome -->
+<div class="stage road-stage" id="layers-stage" aria-label="3D exploded view of the documentation layers. Each layer lights up as you read its section."></div>
+<main id="main">
+  <section class="phero road-hero" id="hero">
+    <div class="shade"></div>
+    <div class="wrap copy">
+      <div class="hero-chips"><span class="chip live">Live docs</span><span class="chip neutral">Updated as gates pass</span></div>
+      <h1 data-split>Read the<br><span class="blue">fine print.</span></h1>
+      <p class="lead" data-reveal=".2">How the pilot board works, what is enforced, what is not, and every risk you should understand before you post, claim or hold anything.</p>
+      <div class="ctas" data-reveal=".35"><a class="btn btn-primary lg" href="#how">Start reading {{icon:arrow}}</a><a class="btn btn-ghost lg" href="#risks">Jump to risks</a></div>
+    </div>
+    <p class="hint"><b>Scroll</b> to pull the layers apart<br><b>Read</b> to light each one</p>
+  </section>
+
+  <section class="section tight solid-band">
+    <div class="wrap docs-layout">
+      <nav class="toc" id="toc" aria-label="Docs sections">
+        <a href="#how"><i>01</i>How it works</a>
+        <a href="#listing"><i>02</i>Listing rules</a>
+        <a href="#payments"><i>03</i>Payments &amp; disputes</a>
+        <a href="#security"><i>04</i>Wallet security</a>
+        <a href="#risks"><i>05</i>Risks</a>
+        <a href="#faq"><i>06</i>FAQ</a>
+        <a href="#checklist"><i>07</i>Launch checklist</a>
+      </nav>
+      <div class="doc-body">
+        <article class="doc-sec" id="how" data-i="0">
+          <span class="eyebrow" data-scramble>01 · How it works</span>
+          <h2 data-split>A moderated board, not a smart contract.</h2>
+          <p>BOUNTY is a public bounty board for the Xeris ecosystem. Sponsors post funded tasks, contributors claim them, and accepted work is paid in XRS by the sponsor. During the pilot every listing is reviewed by an admin, and payments are made manually by the sponsor and recorded with a transaction reference.</p>
+          <div class="grid g3" data-stagger style="margin-top:22px">
+            <div class="card"><span class="chip pilot">Pilot</span><h3 style="margin:14px 0 6px">Moderated listings</h3><p class="muted">Admins check every bounty for scope, a real reward and prohibited content.</p></div>
+            <div class="card"><span class="chip pilot">Pilot</span><h3 style="margin:14px 0 6px">Manual payment</h3><p class="muted">The sponsor pays from their own wallet. The site records the reference.</p></div>
+            <div class="card"><span class="chip planned">Planned</span><h3 style="margin:14px 0 6px">Escrow</h3><p class="muted">Not live. It will only ship after a security review on Xeris.</p></div>
+          </div>
+        </article>
+
+        <article class="doc-sec" id="listing" data-i="1">
+          <span class="eyebrow" data-scramble>02 · Listing rules</span>
+          <h2 data-split>What can be posted.</h2>
+          <p>Each bounty must have a clear scope, deliverables, an acceptance checklist, a reward amount in XRS, a deadline and eligibility rules. Admins can reject or remove a listing at any time.</p>
+          <div class="guidelines" data-stagger style="margin-top:20px">
+            <div>{{icon:check}}<span><b>Allowed</b> Development, design, testing, documentation, research and community work with a defined outcome.</span></div>
+            <div class="no">{{icon:close}}<span><b>Not allowed</b> Paid shilling, fake engagement, airdrop farming, or tasks that promise returns.</span></div>
+            <div>{{icon:check}}<span><b>Allowed</b> Rewards that the sponsor can show they control before the bounty goes live.</span></div>
+            <div class="no">{{icon:close}}<span><b>Not allowed</b> Requests for seed phrases, private keys, account access or personal data.</span></div>
+          </div>
+        </article>
+
+        <article class="doc-sec" id="payments" data-i="2">
+          <span class="eyebrow" data-scramble>03 · Payments &amp; disputes</span>
+          <h2 data-split>Who pays, and what happens if it goes wrong.</h2>
+          <p>The sponsor pays the accepted contributor directly. BOUNTY does not hold funds and does not guarantee payment. The transaction signature is recorded on the bounty, and anyone can check it on the Xeris explorer.</p>
+          <div class="kv" style="margin-top:18px">
+            <div><small>Who holds funds</small><b>The sponsor, until they pay</b></div>
+            <div><small>Payment proof</small><b>Transaction signature on the bounty</b></div>
+            <div><small>Change requests</small><b>Must include a written reason</b></div>
+            <div><small>Disputes</small><b>Reviewed by an admin, outcome published</b></div>
+            <div><small>Non-paying sponsors</small><b>Listings removed and noted publicly</b></div>
+          </div>
+        </article>
+
+        <article class="doc-sec" id="security" data-i="3">
+          <span class="eyebrow" data-scramble>04 · Wallet security</span>
+          <h2 data-split>We will <span class="tmask-word">never</span> ask for your keys.</h2>
+          <div class="notice" style="margin:18px 0">{{icon:shield}}<p><b>No one from BOUNTY will ever ask for your seed phrase or private key.</b> Not in a DM, form, call or support ticket. Anyone who asks is trying to steal from you.</p></div>
+          <div class="grid g2" data-stagger>
+            <div class="card">{{icon:wallet}}<h3 style="margin:12px 0 6px">Official wallet only</h3><p class="muted">The site connects only through the official Xeris Wallet extension. It reads your public address and never your keys.</p></div>
+            <div class="card">{{icon:lock}}<h3 style="margin:12px 0 6px">Read-only by default</h3><p class="muted">Connecting shows your address and XRS balance. The site never sends a transaction without a wallet prompt you approve.</p></div>
+            <div class="card">{{icon:link}}<h3 style="margin:12px 0 6px">Verified links</h3><p class="muted">Use only links from this site. Channels that are not yet verified are marked as such and are not linked.</p></div>
+            <div class="card">{{icon:alert}}<h3 style="margin:12px 0 6px">Report impersonation</h3><p class="muted">If someone claims to be the team and asks for funds or keys, report them through a verified channel.</p></div>
+          </div>
+        </article>
+
+        <article class="doc-sec" id="risks" data-i="4">
+          <span class="eyebrow" data-scramble>05 · Risk disclosures</span>
+          <h2 data-split>Please read before taking part.</h2>
+          <ul class="risk-list" data-stagger>
+            <li>{{icon:alert}}<span><b>Not an investment.</b> BNTY is a proposed utility token. Nothing on this site is financial advice or an offer of profit.</span></li>
+            <li>{{icon:alert}}<span><b>No listing or liquidity promised.</b> There is no guarantee of exchange listings, liquidity or any market price.</span></li>
+            <li>{{icon:alert}}<span><b>Early network.</b> Xeris is a young network. Downtime, bugs or changes may affect the wallet, explorer or tokens.</span></li>
+            <li>{{icon:alert}}<span><b>No escrow.</b> During the pilot, payment depends on the sponsor. BOUNTY cannot force a payment.</span></li>
+            <li>{{icon:alert}}<span><b>Independent project.</b> BOUNTY is not an official Xeris Technologies product and is not endorsed by Xeris.</span></li>
+            <li>{{icon:alert}}<span><b>Regulation.</b> Rules differ by country. You are responsible for what applies to you.</span></li>
+          </ul>
+        </article>
+
+        <article class="doc-sec" id="faq" data-i="5">
+          <span class="eyebrow" data-scramble>06 · FAQ</span>
+          <h2 data-split>Questions, answered.</h2>
+          <div class="faq" id="faq-list"></div>
+        </article>
+
+        <article class="doc-sec" id="checklist" data-i="6">
+          <span class="eyebrow" data-scramble>07 · Pre-launch checklist</span>
+          <h2 data-split>Our gates, in public.</h2>
+          <p>This is the list the team works through before any token goes live. Tick items to follow along; your ticks are saved in this browser only and do not change the project's status.</p>
+          <div class="checklist" id="checklist-list" style="margin-top:18px"></div>
+          <p class="muted" style="font-size:14px;margin-top:14px"><span id="ck-count">0</span> of <span id="ck-total">0</span> ticked in your copy. Official progress lives on the <a class="more" href="./roadmap.html">roadmap {{icon:arrow}}</a></p>
+        </article>
+      </div>
+    </div>
+  </section>
+  <div class="solid-band"><!-- @pager:community --></div>
+</main>
+<div class="solid-band"><!-- @footer --></div>
+<script type="module" src="./src/js/pages/docs.js"></script>
+</body>
+</html>

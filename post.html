@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+<title>Post a bounty · BOUNTY ($BNTY)</title>
+<meta name="description" content="Post a scoped bounty: title, deliverables, reward, deadline, eligibility and acceptance criteria. Listings are reviewed before they go live.">
+</head>
+<body>
+<!-- @chrome -->
+<main id="main">
+  <section class="phero" id="hero" style="min-height:88svh">
+    <div class="stage" id="prism-stage" aria-label="3D crystal prism. It brightens as you complete the form."></div>
+    <div class="shade"></div>
+    <div class="wrap copy">
+      <span class="chip pilot">Pilot · manual moderation</span>
+      <h1 data-split>Turn an idea into<br><span class="blue">scoped work.</span></h1>
+      <p class="lead" data-reveal=".2">A good bounty says exactly what done looks like. Fill in the five steps. The crystal charges as your listing takes shape.</p>
+      <div class="ctas" data-reveal=".35"><a class="btn btn-primary lg" href="#form">Start the listing {{icon:arrow}}</a></div>
+    </div>
+  </section>
+
+  <section class="section tight" id="form">
+    <div class="wrap">
+      <div class="notice" data-reveal style="margin-bottom:30px">{{icon:alert}}<p><b>Pilot preview.</b> Listings are reviewed manually before publication. This form saves your listing on this device and lets you copy it as text to send to the moderation team. Online submission opens with the pilot.</p></div>
+      <div class="post-layout">
+        <nav class="stepper" id="stepper" aria-label="Form steps">
+          <button type="button" aria-current="step" data-go="0"><i>1</i><span>Basics</span></button>
+          <button type="button" data-go="1"><i>2</i><span>Scope</span></button>
+          <button type="button" data-go="2"><i>3</i><span>Reward</span></button>
+          <button type="button" data-go="3"><i>4</i><span>Acceptance</span></button>
+          <button type="button" data-go="4"><i>5</i><span>Review</span></button>
+        </nav>
+        <form class="card form-card" id="bf" novalidate>
+          <div class="fstep" data-step="0">
+            <h3>Basics</h3>
+            <div class="field" data-req><label for="title">Bounty title</label><div class="input"><input id="title" maxlength="90" placeholder="e.g. Test the wallet connect flow on 5 browsers"><button class="clear" type="button" aria-label="Clear title">{{icon:close}}</button></div><span class="help">Start with a verb. Keep it under 90 characters.</span><span class="err">Add a title of at least 10 characters.</span></div>
+            <div class="row2">
+              <div class="field" data-req><label for="cat">Category</label><div class="input"><select id="cat"><option value="">Choose a category</option></select></div><span class="err">Choose a category.</span></div>
+              <div class="field" data-req><label for="sponsor">Sponsor name</label><div class="input"><input id="sponsor" placeholder="Your project or team"><button class="clear" type="button" aria-label="Clear sponsor">{{icon:close}}</button></div><span class="err">Name the sponsor. Anonymous listings are not accepted.</span></div>
+            </div>
+            <div class="field" data-req><label for="contact">Contact path</label><div class="input"><input id="contact" placeholder="Email, Telegram or X handle"><button class="clear" type="button" aria-label="Clear contact">{{icon:close}}</button></div><span class="help">Where contributors and moderators can reach you.</span><span class="err">Add a way to contact you.</span></div>
+          </div>
+
+          <div class="fstep" data-step="1" hidden>
+            <h3>Scope & deliverables</h3>
+            <div class="field" data-req><label for="scope">Scope</label><div class="input"><textarea id="scope" placeholder="What needs doing, and why. Include links to anything the contributor needs."></textarea></div><span class="err">Describe the scope in at least 40 characters.</span></div>
+            <div class="field" data-req id="f-deliv"><label>Deliverables</label><div class="list-input" id="deliv"></div><button class="btn sm btn-ghost" type="button" data-add="deliv" style="justify-self:start">{{icon:plus}} Add deliverable</button><span class="err">Add at least one deliverable.</span></div>
+            <div class="field"><label for="format">Submission format</label><div class="input"><select id="format"><option>Public link (repository, document, video)</option><option>File shared on request</option><option>Pull request</option><option>Written report</option></select></div></div>
+          </div>
+
+          <div class="fstep" data-step="2" hidden>
+            <h3>Reward & deadline</h3>
+            <div class="row2">
+              <div class="field" data-req><label for="reward">Reward amount</label><div class="input"><input id="reward" type="number" min="1" step="1" inputmode="numeric" placeholder="250"></div><span class="err">Enter a reward greater than zero.</span></div>
+              <div class="field"><label for="asset">Reward asset</label><div class="input"><select id="asset"><option value="XRS">XRS</option><option value="BNTY" disabled>BNTY · planned, not available yet</option></select></div><span class="help">BNTY rewards open only after the token and transfers are verified.</span></div>
+            </div>
+            <div class="row2">
+              <div class="field" data-req><label for="deadline">Deadline</label><div class="input"><input id="deadline" type="date"></div><span class="err">Pick a date at least 2 days from today.</span></div>
+              <div class="field"><label for="elig">Eligibility</label><div class="input"><input id="elig" placeholder="e.g. Open to anyone. One claim at a time."><button class="clear" type="button" aria-label="Clear eligibility">{{icon:close}}</button></div></div>
+            </div>
+          </div>
+
+          <div class="fstep" data-step="3" hidden>
+            <h3>Acceptance & rules</h3>
+            <div class="field" data-req id="f-acc"><label>Acceptance checklist</label><div class="list-input" id="acc"></div><button class="btn sm btn-ghost" type="button" data-add="acc" style="justify-self:start">{{icon:plus}} Add check</button><span class="help">Each check should be something you can verify with a yes or no.</span><span class="err">Add at least two acceptance checks.</span></div>
+            <div class="field" id="f-rules" data-req><label>Listing rules</label>
+              <div class="checklist">
+                <label class="check"><input type="checkbox" data-rule><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="txt"><b>I am a real sponsor</b>The sponsor name and contact are accurate.</span></label>
+                <label class="check"><input type="checkbox" data-rule><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="txt"><b>No prohibited work</b>No malware, credential theft, fraud, spam, harassment, unlawful activity or unauthorised access. Security work is authorised and scoped.</span></label>
+                <label class="check"><input type="checkbox" data-rule><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="txt"><b>I can fund the reward</b>I will pay the agreed reward when the work is accepted.</span></label>
+                <label class="check"><input type="checkbox" data-rule><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="txt"><b>I understand the pilot payment process</b>Payment is manual and sponsor-funded. It is not escrow.</span></label>
+              </div>
+              <span class="err">Confirm all four listing rules.</span>
+            </div>
+          </div>
+
+          <div class="fstep" data-step="4" hidden>
+            <h3>Review</h3>
+            <div class="review-grid" id="review"></div>
+          </div>
+
+          <div class="form-nav">
+            <button class="btn btn-ghost" type="button" id="back">Back</button>
+            <span style="flex:1"></span>
+            <button class="btn btn-primary" type="button" id="next">Continue {{icon:arrow}}</button>
+            <button class="btn" type="button" id="copy" hidden>{{icon:copy}} Copy as text</button>
+            <button class="btn btn-primary" type="submit" id="save" hidden>{{icon:check}} Save listing</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+  <!-- @pager:dashboard -->
+</main>
+<!-- @footer -->
+<script type="module" src="./src/js/pages/post.js"></script>
+</body>
+</html>

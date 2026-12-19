@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+<title>Bounties · BOUNTY ($BNTY)</title>
+<meta name="description" content="Browse open bounties on the BOUNTY pilot board: scoped tasks with a reward, a deadline and acceptance criteria. Preview listings are clearly labelled as sample data.">
+</head>
+<body>
+<!-- @chrome -->
+<main id="main">
+  <section class="phero" id="hero">
+    <div class="stage" id="globe-stage" aria-label="3D globe of bounties. Each glowing node is a listing. Drag to rotate."></div>
+    <div class="shade"></div>
+    <div class="wrap copy">
+      <span class="chip pilot">Pilot preview</span>
+      <h1 data-split>Find work.<br><span class="blue">Get paid.</span></h1>
+      <p class="lead" data-reveal=".2">Every bounty lists a sponsor, a reward, a deadline and the checks your work must pass. Claim one, submit your evidence, and the sponsor records the payment.</p>
+      <div class="ctas" data-reveal=".35"><a class="btn btn-primary lg" href="#board">Browse the board {{icon:arrow}}</a><a class="btn btn-ghost lg" href="./post.html">{{icon:plus}} Post a bounty</a></div>
+    </div>
+    <p class="hint"><b>Drag</b> the globe · nodes light up<br>when you filter a category</p>
+  </section>
+
+  <section class="section tight" id="board">
+    <div class="wrap">
+      <div class="notice" data-reveal>{{icon:alert}}<p><b>These listings are sample data.</b> They show how the board will work during the pilot. Sponsors are placeholders, not real projects. Claims and submissions are saved on this device only, until moderated listings open.</p></div>
+      <div style="height:26px"></div>
+      <div class="toolbar" role="search">
+        <div class="input search">{{icon:search}}<input id="q" type="search" placeholder="Search bounties" aria-label="Search bounties" autocomplete="off"><button class="clear" type="button" aria-label="Clear search">{{icon:close}}</button></div>
+        <div class="input select"><select id="status" aria-label="Filter by status"><option value="all">All statuses</option><option value="open">Open</option><option value="claimed">Claimed</option><option value="review">In review</option><option value="complete">Complete</option></select></div>
+        <div class="input select"><select id="sort" aria-label="Sort bounties"><option value="new">Newest</option><option value="reward">Highest reward</option><option value="deadline">Ending soon</option></select></div>
+        <button class="goo-refresh" id="refresh" type="button" aria-label="Refresh listings"><span class="g"><i></i><i class="drop"></i><i class="drop"></i></span>{{icon:refresh}}</button>
+      </div>
+      <div class="cats" id="cats" role="group" aria-label="Filter by category"></div>
+      <p class="muted" id="count" aria-live="polite" style="margin:-8px 0 16px;font-size:14px"></p>
+      <div class="blist jelly" id="list"></div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap">
+      <div class="sec-head"><div><span class="eyebrow" data-scramble>Listing rules</span><h2 data-split>Every bounty must say what <span class="blue">done</span> means.</h2></div>
+      <p data-reveal>Listings name a real sponsor, the deliverable, the reward and asset, the deadline, acceptance criteria, submission format, eligibility and a contact path. Tasks involving malware, credential theft, fraud, spam, harassment or unauthorised access are banned.</p></div>
+      <div class="grid g3" data-stagger>
+        <div class="card" data-tilt><div class="ic-badge">{{icon:target}}</div><h3>Clear scope</h3><p>Deliverables and acceptance checks are written before anyone claims the task.</p></div>
+        <div class="card" data-tilt><div class="ic-badge">{{icon:shield}}</div><h3>Moderated</h3><p>An admin reviews each listing for spam, misleading claims and prohibited work.</p></div>
+        <div class="card" data-tilt><div class="ic-badge">{{icon:coin}}</div><h3>Recorded payment</h3><p>The sponsor pays by the disclosed method, and the transaction reference is recorded.</p></div>
+      </div>
+    </div>
+  </section>
+  <!-- @pager:post -->
+</main>
+<!-- @footer -->
+
+<div class="drawer-bg" id="dbg"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-hidden="true">
+  <header><span class="chip sample">Sample</span><span class="status-pill" id="d-status"></span><button class="x" type="button" aria-label="Close details" data-close>{{icon:close}}</button></header>
+  <div class="body" id="d-body"></div>
+</aside>
+
+<div class="goo-fab" id="fab">
+  <div class="layer" aria-hidden="true"><span class="blob"></span><span class="opt"></span><span class="opt"></span><span class="opt"></span></div>
+  <div class="ui">
+    <button class="main" type="button" aria-label="Quick actions" aria-expanded="false">{{icon:plus}}</button>
+    <a class="o" href="./post.html" tabindex="-1">{{icon:pen}}<span>Post a bounty</span></a>
+    <a class="o" href="./dashboard.html" tabindex="-1">{{icon:wallet}}<span>My dashboard</span></a>
+    <button class="o" type="button" data-top tabindex="-1">{{icon:arrow-up-right}}<span>Back to top</span></button>
+  </div>
+</div>
+<script type="module" src="./src/js/pages/bounties.js"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+<title>Tokenomics · BOUNTY ($BNTY)</title>
+<meta name="description" content="Proposed BNTY tokenomics: 1,000,000,000 maximum supply, six allocations, vesting schedules, circulating supply rules and token authority disclosures.">
+</head>
+<body>
+<!-- @chrome -->
+<main id="main">
+  <section class="phero" id="hero">
+    <div class="stage" id="donut-stage" aria-label="3D donut chart of the six proposed allocations. Hover a slice to lift it."></div>
+    <div class="shade"></div>
+    <div class="wrap copy">
+      <div class="hero-chips"><span class="chip planned">Proposed</span><span class="chip neutral">Token not created yet</span></div>
+      <h1 data-split>One billion.<br><span class="blue">Fully disclosed.</span></h1>
+      <p class="lead" data-reveal=".2">The proposed maximum supply is 1,000,000,000 BNTY across six allocations. Vesting, circulating supply and every token authority are published before launch.</p>
+      <div class="ctas" data-reveal=".35"><a class="btn btn-primary lg" href="#alloc">See allocations {{icon:arrow}}</a><a class="btn btn-ghost lg" href="#authority">Authority disclosure</a></div>
+    </div>
+    <p class="hint"><b>Hover</b> a slice to lift it<br><b>Scroll</b> to explode the chart</p>
+  </section>
+
+  <section class="section tight" id="details">
+    <div class="wrap">
+      <div class="grid g4" data-stagger>
+        <div class="card"><small class="mono muted">MAX SUPPLY · PROPOSED</small><div class="num" style="font:italic 900 clamp(26px,2.4vw,36px) var(--display);margin-top:8px" data-count="1000000000">0</div></div>
+        <div class="card"><small class="mono muted">NETWORK</small><div style="font:italic 900 32px var(--display);margin-top:8px">Xeris</div></div>
+        <div class="card"><small class="mono muted">TOKEN ID</small><div style="margin-top:12px"><span class="chip planned">Published after creation</span></div></div>
+        <div class="card"><small class="mono muted">DECIMALS</small><div style="margin-top:12px"><span class="chip pilot">To be confirmed</span></div></div>
+      </div>
+      <p class="muted" style="font-size:14px;margin-top:16px">Decimals and fixed-supply mechanics are confirmed against the Xeris token standard before creation. No hard cap is claimed until the mint authority and admin permissions are checked.</p>
+    </div>
+  </section>
+
+  <section class="section tight" id="alloc">
+    <div class="wrap">
+      <div class="sec-head"><div><span class="eyebrow" data-scramble>Allocations</span><h2 data-split>Where every token goes.</h2></div><p data-reveal>Hover a row or a slice of the donut. Each allocation has a purpose and a control, and no discretionary minting beyond the disclosed cap is planned.</p></div>
+      <div class="card table-scroll" data-reveal>
+        <table class="alloc-table" id="alloc-table">
+          <thead><tr><th>Allocation</th><th>Share</th><th>Tokens</th><th class="note">Purpose and controls</th></tr></thead>
+          <tbody></tbody>
+          <tfoot><tr><td><b>Total</b></td><td class="num"><b>100%</b></td><td class="num"><b>1,000,000,000</b></td><td class="note muted">Proposed maximum supply</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight" id="vesting">
+    <div class="wrap">
+      <div class="sec-head"><div><span class="eyebrow" data-scramble>Vesting</span><h2 data-split>Unlocks over <span class="blue">four</span> years.</h2></div><p data-reveal>The team allocation has a 12-month cliff and then vests linearly over 36 months. Partners have a proposed 6-month cliff, then 18 months of linear vesting.</p></div>
+      <div class="card" data-reveal>
+        <svg class="vest-chart" id="vest" viewBox="0 0 900 360" role="img" aria-label="Vesting chart. Team allocation unlocks from month 12 to month 48. Partner allocation unlocks from month 6 to month 24."></svg>
+        <div class="vest-legend"><span><i style="background:#5b5bff"></i>Development team · 12m cliff, 36m linear</span><span><i style="background:#22d3c5"></i>Ecosystem partners · 6m cliff, 18m linear</span></div>
+      </div>
+      <div class="grid g3" style="margin-top:16px" data-stagger>
+        <div class="card"><h3>Community & grants</h3><p>Released only against published schedules and verifiable criteria, never as a lump sum.</p></div>
+        <div class="card"><h3>Treasury</h3><p>Disclosed signers and recurring public reports. Multisig where the network supports it.</p></div>
+        <div class="card"><h3>Launch & liquidity</h3><p>Initial circulating supply, launch method, pool reserves, slippage and LP control are disclosed.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight" id="circ">
+    <div class="wrap">
+      <div class="card" data-reveal style="padding:clamp(28px,4vw,56px)">
+        <span class="eyebrow">Circulating supply</span>
+        <h2 data-split style="margin:16px 0 18px;font-size:clamp(28px,3.4vw,48px)">Max supply is not circulating supply.</h2>
+        <div class="grid g2">
+          <p>Maximum supply is published separately from circulating supply. Locked team and partner allocations, restricted treasury tokens and unissued rewards are not freely circulating.</p>
+          <p>The calculation is explained in public and updated after every material unlock. Until the token exists, the circulating supply is zero.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight" id="authority">
+    <div class="wrap">
+      <div class="sec-head"><div><span class="eyebrow" data-scramble>Authority disclosure</span><h2 data-split>Who can change what.</h2></div><p data-reveal>Before launch, every token power is disclosed. Powers are revoked or constrained where technically possible. No authority is called renounced unless it is independently verified.</p></div>
+      <div class="card" data-reveal id="auth"></div>
+    </div>
+  </section>
+
+  <section class="section tight" id="utility">
+    <div class="wrap">
+      <div class="sec-head"><div><span class="eyebrow" data-scramble>Proposed utility</span><h2 data-split>What BNTY is for.</h2></div><p data-reveal>BNTY is not yet accepted for bounty rewards. Each use is labelled with its real status. Future utility is never presented as existing utility.</p></div>
+      <div class="util-list" id="util" data-stagger></div>
+    </div>
+  </section>
+  <!-- @pager:roadmap -->
+</main>
+<!-- @footer -->
+<script type="module" src="./src/js/pages/tokenomics.js"></script>
+</body>
+</html>
