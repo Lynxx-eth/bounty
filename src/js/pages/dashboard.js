@@ -173,7 +173,7 @@ function payments() {
   const watched = payments.watched || (payments.watched = new Set());
   [...c.payments, ...s.payments].filter((p) => p.method === 'xeris' && p.txHash && ['funding_pending', 'payout_pending'].includes(p.status) && !watched.has(p.ref)).slice(0, 3)
     .forEach((p) => { watched.add(p.ref); watchPayment(p.ref, { tries: 6, onDone: (np) => { watched.delete(p.ref); toast(np.status === 'paid' || np.status === 'funded' ? 'A Xeris payment was confirmed on the network.' : `A payment is now ${np.status}.`, np.status === 'failed' ? 'bad' : 'ok', 6000); load(); } }); });
-  $('[data-dispute]', $('#p-pay')).forEach((b) => { b.onclick = async () => { if (await disputeModal({ bounty: b.dataset.b, payment: b.dataset.dispute })) load(); }; });
+  $$('[data-dispute]', $('#p-pay')).forEach((b) => { b.onclick = async () => { if (await disputeModal({ bounty: b.dataset.b, payment: b.dataset.dispute })) load(); }; });
   $('#pay-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const sig = $('#sig').value.trim(), btn = e.currentTarget.querySelector('button'), sw = btn.querySelector('.swap');

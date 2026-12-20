@@ -373,7 +373,7 @@ function wireSide() {
       const mf = $('#manual-fields'); if (mf) mf.hidden = m !== 'manual';
       const sb = $('button[type="submit"]', ff); if (sb) sb.lastChild.textContent = { test: ' Fund with test payment', xeris: ` Pay ${money(B.total.gross)} with Xeris Wallet`, manual: ' Submit funding for verification' }[m] || ' Submit';
     };
-    $('input[name="method"]', ff).forEach((r) => r.addEventListener('change', sync)); sync();
+    $$('input[name="method"]', ff).forEach((r) => r.addEventListener('change', sync)); sync();
     if (pendingTx(`fund:${B.ref}`)) { const x = ff.querySelector('input[value="xeris"]'); if (x && !x.disabled) { x.checked = true; sync(); } toast('A wallet payment for this bounty was sent but not recorded. Press "Pay" to record it (it will not send again).', 'info', 9000); }
     ff.onsubmit = async (e) => {
       e.preventDefault();

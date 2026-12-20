@@ -167,7 +167,7 @@ async function payments() {
       if (d) { toast('Transfer recorded. Waiting for independent verification.', 'ok'); reload(2); }
     }; });
     const record = (ref, sig) => withStepUp(() => post(`/admin/payments/${encodeURIComponent(ref)}/record`, { method: 'xeris', txHash: sig.signature, payerWallet: sig.from }));
-    $('[data-wp]', el).forEach((b) => { b.onclick = async () => {
+    $$('[data-wp]', el).forEach((b) => { b.onclick = async () => {
       const ref = b.dataset.wp;
       const ok = await modalForm({ title: 'Pay with Xeris Wallet', ic: 'wallet', cta: 'Open wallet',
         intro: `Your Xeris Wallet will ask you to approve sending exactly <b>${esc(b.dataset.amt)}</b> to <span class="mono-s">${esc(b.dataset.to)}</span>${cfg.treasuryWallet ? ` from the treasury <span class="mono-s">${esc(shortAddr(cfg.treasuryWallet))}</span>` : ''}. Once it is sent, BOUNTY checks the Xeris network and marks it paid only on an exact match. No key ever leaves your wallet.`,
@@ -181,16 +181,16 @@ async function payments() {
       catch (e) { toast(`Sent, but recording failed: ${e.message}. Press "Record sent transfer" to retry. Do not send again.`, 'bad', 8000); }
       reload(2); reload(0);
     }; });
-    $('[data-unrec]', el).forEach((b) => { b.onclick = async () => {
+    $$('[data-unrec]', el).forEach((b) => { b.onclick = async () => {
       const ref = b.dataset.unrec, sig = pendingTx(`payout:${ref}`);
       if (await act(b, () => record(ref, sig), 'Recorded. Checking the Xeris network now.')) { clearPendingTx(`payout:${ref}`); reload(2); reload(0); }
     }; });
-    $('[data-rc]', el).forEach((b) => { b.onclick = async () => {
+    $$('[data-rc]', el).forEach((b) => { b.onclick = async () => {
       if (await act(b, async () => { const r = await post(`/payments/${encodeURIComponent(b.dataset.rc)}/recheck`); if (['funding_pending', 'payout_pending'].includes(r.payment.status)) throw new Error('Not confirmed yet. See History for the latest check.'); return r; }, 'Confirmed on the Xeris network.')) { reload(2); reload(0); }
       else reload(2);
     }; });
     backgroundRecheck();
-    $('[data-test]', el).forEach((b) => { b.onclick = async () => { if (await act(b, () => post(`/payments/${encodeURIComponent(b.dataset.test)}/record`, { method: 'test' }), 'Test payment released.')) reload(2); }; });
+    $$('[data-test]', el).forEach((b) => { b.onclick = async () => { if (await act(b, () => post(`/payments/${encodeURIComponent(b.dataset.test)}/record`, { method: 'test' }), 'Test payment released.')) reload(2); }; });
   } catch (e) { el.innerHTML = err(e); }
 }
 
