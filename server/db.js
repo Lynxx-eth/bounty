@@ -39,6 +39,7 @@ async function makePg() {
 
 async function makePglite(dir) {
   const { PGlite } = await import('@electric-sql/pglite');
+  if (dir) (await import('node:fs')).mkdirSync(dir, { recursive: true });
   const db = dir ? new PGlite(dir) : new PGlite();
   await db.waitReady;
   // PGlite runs one connection, so transactions are serialised by a simple queue.

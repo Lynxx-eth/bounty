@@ -2,6 +2,7 @@
 import '../../css/base.css';
 import '../../css/fx.css';
 import '../../css/pages.css';
+import '../../css/market.css';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
@@ -11,6 +12,7 @@ import { initTransitions } from './transitions.js';
 import { $, $$, RM, FINE, tilt, numberPop, waveText, variableFont, swapTo, toast, iconSwap } from './fx.js';
 import { initWallet, onWallet, connect, shortAddr, walletState } from './wallet.js';
 import { CONFIG } from '../config.js';
+import { initAccountUI, loadSession } from './session.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin);
 export { gsap, ScrollTrigger };
@@ -159,6 +161,8 @@ export function boot() {
   lake();
   walletButton();
   initWallet();
+  initAccountUI();
+  loadSession();
   tilt();
   // line splitting must wait for the web fonts, or the line breaks are measured wrong
   const fonts = document.fonts ? document.fonts.ready : Promise.resolve();

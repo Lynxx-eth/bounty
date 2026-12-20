@@ -1,6 +1,7 @@
 /* Page transitions. Each destination page has its own cover/reveal style:
    index: logo portal · bounties: blinds · post: pixelate · dashboard: shatter
-   tokenomics: split screen · roadmap: push · docs: page curl · community: kaleidoscope */
+   tokenomics: split screen · roadmap: push · docs: page curl · community: kaleidoscope
+   bounty: iris · report: scanlines · admin: tile grid */
 import { gsap } from 'gsap';
 import { B_PATH, VIEWBOX } from './logo.js';
 
@@ -9,6 +10,8 @@ const MAP = {
   post: { tx: 'pixel', name: 'Post a bounty', n: 3 }, dashboard: { tx: 'shatter', name: 'Dashboard', n: 4 },
   tokenomics: { tx: 'split', name: 'Tokenomics', n: 5 }, roadmap: { tx: 'push', name: 'Roadmap', n: 6 },
   docs: { tx: 'curl', name: 'Docs & risks', n: 7 }, community: { tx: 'kaleido', name: 'Community', n: 8 },
+  bounty: { tx: 'iris', name: 'Bounty', n: 9 }, report: { tx: 'scan', name: 'Security reports', n: 10 },
+  admin: { tx: 'grid', name: 'Admin console', n: 11 },
 };
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W = () => innerWidth, H = () => innerHeight;
@@ -23,7 +26,7 @@ function pageFromUrl(url) {
 function label(el, id) {
   const l = document.createElement('div');
   l.className = 'label';
-  l.innerHTML = `<b>${MAP[id].name}</b><small>BOUNTY · 0${MAP[id].n}</small>`;
+  l.innerHTML = `<b>${MAP[id].name}</b><small>BOUNTY · ${String(MAP[id].n).padStart(2, '0')}</small>`;
   el.appendChild(l);
   return l;
 }
@@ -205,6 +208,50 @@ const STYLES = {
     },
     cover() { return gsap.timeline().fromTo(this.p, { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 0.75, ease: 'power3.out', stagger: 0.03 }); },
     reveal() { return gsap.timeline().to(this.p, { scale: 2.4, rotation: 120, opacity: 0, duration: 1, ease: 'power3.in', stagger: { each: 0.03, from: 'random' } }); },
+  },
+
+  iris: {
+    build(el) {
+      this.p = piece(el, { inset: 0, background: 'radial-gradient(circle at 50% 50%, #0d2463, #040b20 60%, #02040a)' });
+      this.r = piece(el, { left: '50%', top: '50%', width: '10px', height: '10px', borderRadius: '50%', border: '2px solid #9fdcff', boxShadow: '0 0 40px #2f8cff, inset 0 0 30px #2f8cff', background: 'transparent', transform: 'translate(-50%,-50%)' });
+      this.R = Math.hypot(W(), H()) / 2 + 20;
+    },
+    set(rad, out) {
+      this.p.style.clipPath = out ? `circle(${rad}px at 50% 50%)` : `circle(${rad}px at 50% 50%)`;
+      if (out) this.p.style.webkitMaskImage = this.p.style.maskImage = `radial-gradient(circle at 50% 50%, transparent ${rad}px, #000 ${rad + 1}px)`;
+      this.r.style.width = this.r.style.height = `${rad * 2}px`;
+    },
+    cover() { const s = { r: 0 }; this.set(0); return gsap.timeline().to(s, { r: this.R, duration: 0.75, ease: 'power3.inOut', onUpdate: () => this.set(s.r) }).to(this.r, { opacity: 0, duration: 0.2 }, 0.6); },
+    reveal() {
+      const s = { r: 0 }; this.p.style.clipPath = 'none'; this.set(0, true);
+      return gsap.timeline().to(s, { r: this.R, duration: 0.95, ease: 'power3.inOut', onUpdate: () => this.set(s.r, true) }).fromTo(this.r, { opacity: 1 }, { opacity: 0, duration: 0.3 }, 0.7);
+    },
+  },
+
+  scan: {
+    n: 14,
+    build(el) {
+      this.p = [];
+      for (let i = 0; i < this.n; i++) this.p.push(piece(el, { left: 0, right: 0, top: `${(i / this.n) * 100}%`, height: `${100 / this.n + 0.3}%`, background: i % 2 ? '#061334' : '#071740', transformOrigin: i % 2 ? '100% 50%' : '0% 50%' }));
+      this.line = piece(el, { left: 0, right: 0, top: 0, height: '2px', background: '#7ff3e6', boxShadow: '0 0 24px #22d3c5, 0 0 60px #22d3c5' });
+    },
+    cover() { return gsap.timeline().fromTo(this.p, { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: 'power3.out', stagger: 0.03 }).fromTo(this.line, { top: '0%' }, { top: '100%', duration: 0.7, ease: 'none' }, 0); },
+    reveal() { return gsap.timeline().fromTo(this.line, { top: '100%' }, { top: '0%', duration: 0.8, ease: 'none' }).to(this.p, { scaleX: 0, duration: 0.5, ease: 'power3.in', stagger: { each: 0.03, from: 'end' } }, 0.05).to(this.line, { opacity: 0, duration: 0.2 }, 0.7); },
+  },
+
+  grid: {
+    build(el) {
+      el.style.perspective = '1600px';
+      const size = Math.max(80, Math.round(Math.min(W(), H()) / 6));
+      const cols = Math.ceil(W() / size), rows = Math.ceil(H() / size);
+      this.p = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const d = piece(el, { left: `${x * size}px`, top: `${y * size}px`, width: `${size + 1}px`, height: `${size + 1}px`, background: 'linear-gradient(135deg, #0d2463, #040b20)', outline: '1px solid #2f8cff22' });
+        d.dataset.d = x + y; this.p.push(d);
+      }
+    },
+    cover() { return gsap.timeline().fromTo(this.p, { rotateY: -90, opacity: 0 }, { rotateY: 0, opacity: 1, duration: 0.4, ease: 'power2.out', stagger: (i, d) => d.dataset.d * 0.035 }); },
+    reveal() { return gsap.timeline().to(this.p, { rotateY: 90, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: (i, d) => d.dataset.d * 0.035 }); },
   },
 };
 

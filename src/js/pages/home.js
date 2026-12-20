@@ -5,27 +5,31 @@ import { icon } from '../core/icons.js';
 import { bountyCard, statusBoard } from '../core/ui.js';
 import { store } from '../core/store.js';
 import { inkSky, halftone, scratchCard } from '../core/canvasfx.js';
-import { CATEGORIES, SAMPLE_BOUNTIES, ALLOCATIONS, ROADMAP, WORKFLOW } from '../data.js';
+import { CATEGORIES, SAMPLE_BOUNTY, ALLOCATIONS, ROADMAP, WORKFLOW } from '../data.js';
+import { get } from '../core/api.js';
 import { homeScene } from '../three/home.js';
 
 gsap.registerPlugin(MotionPathPlugin);
 
 /* ---------- content ---------- */
-$('#status-board').innerHTML = statusBoard(['website', 'wallet', 'board', 'moderation', 'manualPay', 'token', 'bntyRewards', 'escrow', 'governance']);
-$('#mini-bounty').innerHTML = bountyCard(SAMPLE_BOUNTIES[0]);
+$('#status-board').innerHTML = statusBoard(['website', 'board', 'wallet', 'security', 'manualPay', 'xerisPay', 'token', 'escrow', 'governance']);
+function miniCard(b) {
+  $('#mini-bounty').innerHTML = bountyCard(b);
+  $$('#mini-bounty .bcard .like').forEach((x) => bindLike(x, () => store.toggleSaved(x.closest('.bcard').dataset.id)));
+  $$('#mini-bounty .bcard').forEach((c) => c.addEventListener('click', (e) => { if (e.target.closest('.like')) return; location.href = c.dataset.id ? `./bounty.html?id=${c.dataset.id}` : './bounties.html'; }));
+}
+miniCard(SAMPLE_BOUNTY);
+get('/bounties?status=open&sort=reward&limit=1').then((r) => { if (r.bounties[0]) miniCard(r.bounties[0]); }).catch(() => {});
 const STEP_IC = ['plus', 'shield', 'target', 'send', 'check', 'coin', 'star'];
 $('#steps').innerHTML = WORKFLOW.map((w, i) => `<li class="step" data-tilt="4"><span class="pin"></span><div class="k"><span class="ic-badge">${icon(STEP_IC[i])}</span><b>STEP 0${i + 1}</b></div><h3>${w.t}</h3><p>${w.d}</p></li>`).join('');
 $('#alloc-bars').innerHTML = ALLOCATIONS.map((a) => `<div class="bar" style="--c:${a.color}"><span>${a.name}</span><span class="track"><span class="fill" style="width:${a.share / 30 * 100}%"></span></span><b>${a.share}%</b></div>`).join('');
 $('#road-mini').innerHTML = ROADMAP.map((r) => `<div class="card" data-tilt="6"><small>${r.phase} · ${r.when}</small><h3>${r.focus}</h3><p style="margin:0;font-size:15px">${r.items.slice(0, 3).join(' · ')}</p></div>`).join('');
-const words = ['Development', 'Design', 'Testing', 'Docs', 'Research', 'Community'];
+const words = ['Development', 'Security', 'Design', 'Research', 'Community', 'Docs'];
 const mqHTML = words.map((w) => `<span>${w}${icon('sparkle')}</span>`).join('');
 $('#mq').innerHTML = mqHTML; $('#mq2').innerHTML = mqHTML;
 const rep = $('#repeater');
 rep.innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="echo" aria-hidden="true" style="--k:${6 - i};--a:${0.12 + i * 0.1}">Get paid</span>`).join('') + '<span class="main">Get paid</span>';
 
-// saved-state for the mini card
-$$('.bcard .like').forEach((b) => bindLike(b, () => store.toggleSaved(b.closest('.bcard').dataset.id)));
-$$('.bcard').forEach((c) => c.addEventListener('click', () => { location.href = `./bounties.html#${c.dataset.id}`; }));
 
 /* ---------- 3D hero ---------- */
 let st = null;

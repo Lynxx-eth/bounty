@@ -12,8 +12,12 @@ export const PAGES = [
   { id: 'roadmap',    file: 'roadmap.html',    name: 'Roadmap',       tx: 'push',    blurb: 'Launch gates and phases' },
   { id: 'docs',       file: 'docs.html',       name: 'Docs & risks',  tx: 'curl',    blurb: 'Rules, FAQ and disclosures' },
   { id: 'community',  file: 'community.html',  name: 'Community',     tx: 'kaleido', blurb: 'Channels and contributors' },
+  { id: 'bounty',     file: 'bounty.html',     name: 'Bounty',        tx: 'iris',    blurb: 'Scope, work and payment', hidden: true },
+  { id: 'report',     file: 'report.html',     name: 'Security reports', tx: 'scan', blurb: 'Private, authorized reports', hidden: true },
+  { id: 'admin',      file: 'admin.html',      name: 'Admin',         tx: 'grid',    blurb: 'Moderation, finance, audit', hidden: true },
 ];
 const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
+const MAIN = PAGES.filter((p) => !p.hidden);
 const href = (id) => (id === 'index' ? './' : `./${byId[id].file}`);
 const cur = (id, page) => (id === page ? ' aria-current="page"' : '');
 
@@ -48,25 +52,35 @@ export function chrome(page) {
         <div class="dd" role="menu">
           <a role="menuitem" href="${href('post')}"${cur('post', page)}><span class="ic">${icon('plus')}</span><span><b>Post a bounty</b><span>Fund a scoped task</span></span></a>
           <a role="menuitem" href="${href('dashboard')}"${cur('dashboard', page)}><span class="ic">${icon('wallet')}</span><span><b>Dashboard</b><span>Wallet, claims and payments</span></span></a>
+          <a role="menuitem" href="${href('report')}"${cur('report', page)}><span class="ic">${icon('shield')}</span><span><b>Security reports</b><span>Private, authorized research</span></span></a>
           <a role="menuitem" href="${href('docs')}"${cur('docs', page)}><span class="ic">${icon('doc')}</span><span><b>Docs & risks</b><span>Rules, FAQ, disclosures</span></span></a>
+          <a role="menuitem" href="${href('admin')}"${cur('admin', page)} data-admin-only hidden><span class="ic">${icon('lock')}</span><span><b>Admin</b><span>Moderation, finance, audit</span></span></a>
         </div>
       </div>
     </nav>
     <div class="nav-cta">
-      <button class="btn btn-primary sm wallet-btn" type="button" data-wallet-btn aria-label="Connect Xeris Wallet">${icon('wallet')}<span class="wtxt swap"><span class="on">Connect</span><span>Connecting…</span><span>Connected</span></span></button>
+      <button class="bell" type="button" data-bell aria-label="Notifications" aria-expanded="false" hidden>${icon('bell')}<span class="badge" hidden>0</span></button>
+      <div class="acct">
+        <button class="btn btn-primary sm wallet-btn" type="button" data-account-btn aria-haspopup="true" aria-expanded="false">${icon('wallet')}<span class="wtxt swap"><span class="on">Sign in</span><span>Signing in…</span><span>Account</span></span></button>
+        <div class="acct-menu" role="menu" hidden></div>
+      </div>
       <button class="burger" type="button" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button>
     </div>
   </div>
 </header>
+<div class="preview-bar" role="note" hidden></div>
+<div class="notif-panel" role="dialog" aria-label="Notifications" hidden></div>
 <nav class="mmenu" aria-label="Mobile">
-  ${PAGES.map((p, i) => `<a href="${href(p.id)}"${cur(p.id, page)} style="transition-delay:${0.08 + i * 0.04}s"><small>0${i + 1}</small>${p.name}</a>`).join('\n  ')}
+  ${MAIN.map((p, i) => `<a href="${href(p.id)}"${cur(p.id, page)} style="transition-delay:${0.08 + i * 0.04}s"><small>0${i + 1}</small>${p.name}</a>`).join('\n  ')}
+  <a href="${href('report')}"${cur('report', page)} style="transition-delay:.45s"><small>++</small>Security reports</a>
+  <a href="${href('admin')}"${cur('admin', page)} data-admin-only hidden style="transition-delay:.5s"><small>++</small>Admin</a>
 </nav>`;
 }
 
 export function pager(page, nextId) {
   const n = byId[nextId];
   return `<a class="pager wrap" href="${href(nextId)}" data-cursor="big">
-  <small>Next · 0${PAGES.indexOf(n) + 1} / 0${PAGES.length}</small>
+  <small>Next · 0${MAIN.indexOf(n) + 1} / 0${MAIN.length}</small>
   <span class="big">${n.name}</span>
   <span class="more" style="margin-top:20px">${n.blurb}<span class="arr">${icon('arrow')}${icon('arrow')}</span></span>
 </a>`;

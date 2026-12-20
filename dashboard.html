@@ -3,7 +3,7 @@
 <head>
 <!-- @head -->
 <title>Dashboard · BOUNTY ($BNTY)</title>
-<meta name="description" content="Connect your Xeris Wallet to see your address, network, saved bounties, claims, submissions and payment references.">
+<meta name="description" content="Your BOUNTY dashboard: applications, submissions, earnings, sponsored bounties, payments and notifications.">
 </head>
 <body>
 <!-- @chrome -->
@@ -12,9 +12,9 @@
     <div class="stage" id="holo-stage" aria-label="3D holographic wallet card showing your connection state"></div>
     <div class="shade"></div>
     <div class="wrap copy">
-      <span class="chip pilot">Pilot · Xeris Wallet</span>
+      <span class="chip pilot">Pilot · sign in with Xeris Wallet</span>
       <h1 data-split>Your work,<br><span class="blue">on record.</span></h1>
-      <p class="lead" data-reveal=".2">Connect the Xeris Wallet to see your address and network, then track saved bounties, claims, submissions and payment references.</p>
+      <p class="lead" data-reveal=".2">Sign in with your Xeris Wallet to track applications, submissions and earnings, manage the bounties you sponsor, and follow every payment from approval to verified.</p>
       <div class="ctas" data-reveal=".35"><button class="btn btn-primary lg" type="button" data-wallet-btn>{{icon:wallet}}<span class="wtxt swap"><span class="on">Connect Xeris Wallet</span><span>Connecting…</span><span>Connected</span></span></button><a class="btn btn-ghost lg" href="#dash">Open dashboard {{icon:arrow}}</a></div>
     </div>
   </section>
@@ -27,17 +27,19 @@
           <div class="holo holo-profile" id="holo-profile" data-tilt="10">
             <div style="display:flex;align-items:center;justify-content:space-between">{{logo}}<span class="chip neutral" id="hp-status">Guest</span></div>
             <div><small class="mono muted" style="letter-spacing:.14em">CONTRIBUTOR PROFILE</small><div class="mono" id="hp-addr" style="font-size:18px;margin-top:6px">Not connected</div></div>
-            <div style="display:flex;gap:18px;font-size:14px"><span><b id="hp-claims">0</b> claims</span><span><b id="hp-subs">0</b> submissions</span><span><b id="hp-saved">0</b> saved</span></div>
+            <div style="display:flex;gap:18px;font-size:14px;flex-wrap:wrap"><span><b id="hp-claims">0</b> active</span><span><b id="hp-subs">0</b> approved</span><span><b id="hp-saved">0</b> sponsored</span></div>
           </div>
           <div class="notice info">{{icon:shield}}<p>BOUNTY never asks for your seed phrase or private key. Every signature happens inside your wallet.</p></div>
         </div>
         <div>
-          <div class="tabs" id="tabs" style="margin-bottom:16px"><button type="button">Overview</button><button type="button">Saved</button><button type="button">Claims & work</button><button type="button">Payments</button></div>
+          <div class="tabs scroll" id="tabs" style="margin-bottom:16px"><button type="button">Overview</button><button type="button">My work</button><button type="button">Sponsoring</button><button type="button">Payments</button><button type="button">Inbox</button><button type="button">Profile</button></div>
           <div class="panel-host cube-wrap" id="panels">
-            <div class="card panel face" id="p-overview"></div>
-            <div class="card panel face" id="p-saved"></div>
+            <div class="card panel face" id="p-overview"><div class="loading-line"></div></div>
             <div class="card panel face" id="p-work"></div>
+            <div class="card panel face" id="p-sponsor"></div>
             <div class="card panel face" id="p-pay"></div>
+            <div class="card panel face" id="p-inbox"></div>
+            <div class="card panel face" id="p-profile"></div>
           </div>
         </div>
       </div>

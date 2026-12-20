@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- @head -->
+<title>Admin console · BOUNTY ($BNTY)</title>
+<meta name="description" content="BOUNTY administration: moderation, payment verification, disputes, users, settings and the audit log.">
+<meta name="robots" content="noindex">
+</head>
+<body>
+<!-- @chrome -->
+<main id="main">
+  <section class="phero app-hero" id="hero" style="min-height:64svh">
+    <div class="stage" id="tower-stage" aria-label="3D control grid. Each bar is a live queue; amber bars need attention."></div>
+    <div class="shade"></div>
+    <div class="wrap copy">
+      <div class="b-meta"><span class="chip pilot">Pilot · invitation only</span><span class="chip neutral">{{icon:lock}} Every action is logged</span></div>
+      <h1 data-split style="margin-top:18px">Admin <span class="blue">console.</span></h1>
+      <p class="lead" data-reveal=".2" id="a-lead">Moderate listings, verify payments with a second pair of eyes, resolve disputes and review the audit log. Sensitive actions ask for a fresh wallet signature.</p>
+    </div>
+  </section>
+
+  <section class="section tight" id="console">
+    <div class="wrap">
+      <div id="a-gate"></div>
+      <div id="a-app" hidden>
+        <div class="tabs scroll" id="atabs" style="margin-bottom:18px"><button type="button">Overview</button><button type="button">Listings</button><button type="button">Payments</button><button type="button">Disputes</button><button type="button">Users</button><button type="button">Settings</button><button type="button">Audit log</button></div>
+        <div class="panel-host cube-wrap" id="apanels">
+          <div class="card panel face" id="t-overview"></div>
+          <div class="card panel face" id="t-listings"></div>
+          <div class="card panel face" id="t-payments"></div>
+          <div class="card panel face" id="t-disputes"></div>
+          <div class="card panel face" id="t-users"></div>
+          <div class="card panel face" id="t-settings"></div>
+          <div class="card panel face" id="t-audit"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<!-- @footer -->
+<script type="module" src="./src/js/pages/admin.js"></script>
+</body>
+</html>

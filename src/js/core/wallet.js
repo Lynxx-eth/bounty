@@ -145,6 +145,27 @@ export async function verifyTx(signature) {
   }
 }
 
+/* Sign a plain-text message inside the Xeris Wallet (xeris-sdk: provider.signMessage(bytes) -> { signature }).
+   Used only for sign-in and to confirm sensitive actions. Returns the signature as base58. */
+export async function signMessage(text) {
+  if (!provider) provider = await waitForProvider(1500);
+  if (!provider || !provider.signMessage) throw new Error('This wallet cannot sign messages. Update the Xeris Wallet.');
+  if (state.status !== 'connected' && state.status !== 'wrong-network') await connect();
+  const out = await provider.signMessage(new TextEncoder().encode(text), 'utf8');
+  let sig = out && (out.signature ?? out);
+  if (typeof sig === 'string') return /^[1-9A-HJ-NP-Za-km-z]+$/.test(sig) ? sig : b58(Uint8Array.from(atob(sig), (c) => c.charCodeAt(0)));
+  if (sig && sig.data) sig = sig.data;
+  return b58(Uint8Array.from(sig));
+}
+
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(bytes) {
+  let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b);
+  let s = ''; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const b of bytes) { if (b === 0) s = '1' + s; else break; }
+  return s;
+}
+
 export function explorerLink(sig) {
   const t = CONFIG.network.explorerTxUrl;
   return t ? t.replace('{sig}', encodeURIComponent(sig)) : null;

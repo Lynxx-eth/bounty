@@ -35,11 +35,12 @@
         <article class="doc-sec" id="how" data-i="0">
           <span class="eyebrow" data-scramble>01 · How it works</span>
           <h2 data-split>A moderated board, not a smart contract.</h2>
-          <p>BOUNTY is a public bounty board for the Xeris ecosystem. Sponsors post funded tasks, contributors claim them, and accepted work is paid in XRS by the sponsor. During the pilot every listing is reviewed by an admin, and payments are made manually by the sponsor and recorded with a transaction reference.</p>
+          <p>BOUNTY is a public bounty board for the Xeris ecosystem. A sponsor writes a scoped task, confirms the reward and the platform fee, and funds it to the BOUNTY treasury. The bounty is published only after that funding is verified. Contributors apply or claim, submit their work with evidence, and the sponsor approves, asks for a revision or rejects. Approval creates a payout, which is marked paid only once the transfer is verified.</p>
+          <ol class="rules-list" style="margin-top:16px"><li>Draft and confirm terms (the fee is locked here)</li><li>Fund: test, manual or Xeris payment</li><li>Funding verified by an administrator, then publish</li><li>Apply or claim, then submit work and get a receipt</li><li>Review: approve, request revision or reject</li><li>Payout sent from the treasury and independently verified</li></ol>
           <div class="grid g3" data-stagger style="margin-top:22px">
             <div class="card"><span class="chip pilot">Pilot</span><h3 style="margin:14px 0 6px">Moderated listings</h3><p class="muted">Admins check every bounty for scope, a real reward and prohibited content.</p></div>
-            <div class="card"><span class="chip pilot">Pilot</span><h3 style="margin:14px 0 6px">Manual payment</h3><p class="muted">The sponsor pays from their own wallet. The site records the reference.</p></div>
-            <div class="card"><span class="chip planned">Planned</span><h3 style="margin:14px 0 6px">Escrow</h3><p class="muted">Not live. It will only ship after a security review on Xeris.</p></div>
+            <div class="card"><span class="chip pilot">Pilot</span><h3 style="margin:14px 0 6px">Verified payments</h3><p class="muted">Manual transfers are checked by a second administrator. A payment never shows as paid while pending or unverified.</p></div>
+            <div class="card"><span class="chip planned">Planned</span><h3 style="margin:14px 0 6px">Escrow</h3><p class="muted">Not live. Funds are held by the BOUNTY treasury and released by people, not a contract. Escrow ships only after contract design, tests and an independent review.</p></div>
           </div>
         </article>
 
@@ -58,13 +59,16 @@
         <article class="doc-sec" id="payments" data-i="2">
           <span class="eyebrow" data-scramble>03 · Payments &amp; disputes</span>
           <h2 data-split>Who pays, and what happens if it goes wrong.</h2>
-          <p>The sponsor pays the accepted contributor directly. BOUNTY does not hold funds and does not guarantee payment. The transaction signature is recorded on the bounty, and anyone can check it on the Xeris explorer.</p>
+          <p>The sponsor funds the full budget to the BOUNTY treasury before the bounty goes live. When work is approved, the reward is sent from the treasury to the contributor's wallet. Every payment carries one of three labels:</p>
+          <ul class="rules-list" style="margin-top:12px"><li><b>Test</b>: Test transaction — no real value.</li><li><b>Manual</b>: Manually verified — not automated escrow.</li><li><b>Xeris</b>: Pending until independently confirmed.</li></ul>
+          <p style="margin-top:12px"><b>Fees.</b> The pilot fee is 10% of the budget, shown before you confirm and fixed per bounty. Example: a 100 XRS budget pays 90 XRS to the contributor and 10 XRS to the platform. The rate is illustrative and may change for future listings.</p>
           <div class="kv" style="margin-top:18px">
-            <div><small>Who holds funds</small><b>The sponsor, until they pay</b></div>
-            <div><small>Payment proof</small><b>Transaction signature on the bounty</b></div>
+            <div><small>Who holds funds</small><b>BOUNTY treasury, from funding until payout</b></div>
+            <div><small>Payment proof</small><b>Transaction hash, verified by someone other than the sender</b></div>
             <div><small>Change requests</small><b>Must include a written reason</b></div>
             <div><small>Disputes</small><b>Reviewed by an admin, outcome published</b></div>
-            <div><small>Non-paying sponsors</small><b>Listings removed and noted publicly</b></div>
+            <div><small>Cancelled bounties</small><b>Unspent funds refunded after admin review</b></div>
+            <div><small>Security programs</small><b>Written authorization verified; reports stay private</b></div>
           </div>
         </article>
 
@@ -74,7 +78,7 @@
           <div class="notice" style="margin:18px 0">{{icon:shield}}<p><b>No one from BOUNTY will ever ask for your seed phrase or private key.</b> Not in a DM, form, call or support ticket. Anyone who asks is trying to steal from you.</p></div>
           <div class="grid g2" data-stagger>
             <div class="card">{{icon:wallet}}<h3 style="margin:12px 0 6px">Official wallet only</h3><p class="muted">The site connects only through the official Xeris Wallet extension. It reads your public address and never your keys.</p></div>
-            <div class="card">{{icon:lock}}<h3 style="margin:12px 0 6px">Read-only by default</h3><p class="muted">Connecting shows your address and XRS balance. The site never sends a transaction without a wallet prompt you approve.</p></div>
+            <div class="card">{{icon:lock}}<h3 style="margin:12px 0 6px">Sign in, no transaction</h3><p class="muted">Signing in asks your wallet to sign a short message that proves you own the address. It is not a transaction and moves no funds. Sensitive admin actions ask for a fresh signature.</p></div>
             <div class="card">{{icon:link}}<h3 style="margin:12px 0 6px">Verified links</h3><p class="muted">Use only links from this site. Channels that are not yet verified are marked as such and are not linked.</p></div>
             <div class="card">{{icon:alert}}<h3 style="margin:12px 0 6px">Report impersonation</h3><p class="muted">If someone claims to be the team and asks for funds or keys, report them through a verified channel.</p></div>
           </div>
@@ -87,7 +91,7 @@
             <li>{{icon:alert}}<span><b>Not an investment.</b> BNTY is a proposed utility token. Nothing on this site is financial advice or an offer of profit.</span></li>
             <li>{{icon:alert}}<span><b>No listing or liquidity promised.</b> There is no guarantee of exchange listings, liquidity or any market price.</span></li>
             <li>{{icon:alert}}<span><b>Early network.</b> Xeris is a young network. Downtime, bugs or changes may affect the wallet, explorer or tokens.</span></li>
-            <li>{{icon:alert}}<span><b>No escrow.</b> During the pilot, payment depends on the sponsor. BOUNTY cannot force a payment.</span></li>
+            <li>{{icon:alert}}<span><b>No automated escrow.</b> Funds sit in the BOUNTY treasury and are released by administrators after review. This depends on the team's operations and is not enforced by a smart contract.</span></li>
             <li>{{icon:alert}}<span><b>Independent project.</b> BOUNTY is not an official Xeris Technologies product and is not endorsed by Xeris.</span></li>
             <li>{{icon:alert}}<span><b>Regulation.</b> Rules differ by country. You are responsible for what applies to you.</span></li>
           </ul>

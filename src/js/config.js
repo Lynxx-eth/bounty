@@ -43,19 +43,22 @@ export const CONFIG = {
 
 /* Live / Pilot / Planned status for every feature (blueprint section 4). */
 export const STATUS = {
-  website:      { label: 'Website and docs',           status: 'live' },
-  wallet:       { label: 'Xeris Wallet connection',    status: 'pilot' },
-  board:        { label: 'Bounty board preview',       status: 'pilot' },
-  moderation:   { label: 'Manual moderation',          status: 'pilot' },
-  manualPay:    { label: 'Sponsor-paid manual rewards', status: 'pilot' },
-  token:        { label: 'BNTY token',                 status: 'planned' },
-  bntyRewards:  { label: 'Rewards paid in BNTY',       status: 'planned' },
-  listingFees:  { label: 'BNTY listing fees',          status: 'planned' },
-  featured:     { label: 'Featured placement',         status: 'planned' },
-  escrow:       { label: 'Automated escrow',           status: 'planned' },
-  reputation:   { label: 'Reputation history',         status: 'planned' },
-  governance:   { label: 'Governance',                 status: 'planned' },
-  api:          { label: 'Developer API',              status: 'planned' },
+  website:      { label: 'Website and docs',                       status: 'live' },
+  wallet:       { label: 'Xeris Wallet sign-in (signed message)',  status: 'pilot' },
+  board:        { label: 'Bounty marketplace: post, apply, review', status: 'pilot' },
+  moderation:   { label: 'Admin moderation, disputes, audit log',  status: 'pilot' },
+  security:     { label: 'Private security reports',               status: 'pilot' },
+  manualPay:    { label: 'Manually verified payments (not escrow)', status: 'pilot' },
+  testPay:      { label: 'Test payments (no real value)',          status: 'pilot' },
+  xerisPay:     { label: 'Xeris on-chain payment verification',    status: 'planned' },
+  token:        { label: 'BNTY token',                             status: 'planned' },
+  bntyRewards:  { label: 'Rewards paid in BNTY',                   status: 'planned' },
+  listingFees:  { label: 'BNTY listing fees',                      status: 'planned' },
+  featured:     { label: 'Featured placement',                     status: 'planned' },
+  escrow:       { label: 'Automated escrow',                       status: 'planned' },
+  reputation:   { label: 'Reputation history',                     status: 'planned' },
+  governance:   { label: 'Governance',                             status: 'planned' },
+  api:          { label: 'Developer API',                          status: 'planned' },
 };
 
 export const STATUS_TEXT = { live: 'Live', pilot: 'Pilot', planned: 'Planned' };

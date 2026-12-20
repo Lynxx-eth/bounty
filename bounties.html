@@ -3,7 +3,7 @@
 <head>
 <!-- @head -->
 <title>Bounties · BOUNTY ($BNTY)</title>
-<meta name="description" content="Browse open bounties on the BOUNTY pilot board: scoped tasks with a reward, a deadline and acceptance criteria. Preview listings are clearly labelled as sample data.">
+<meta name="description" content="Browse funded bounties on BOUNTY: development, security, design, research and community tasks with a reward, a deadline and acceptance criteria.">
 </head>
 <body>
 <!-- @chrome -->
@@ -12,9 +12,9 @@
     <div class="stage" id="globe-stage" aria-label="3D globe of bounties. Each glowing node is a listing. Drag to rotate."></div>
     <div class="shade"></div>
     <div class="wrap copy">
-      <span class="chip pilot">Pilot preview</span>
+      <span class="chip pilot">Pilot · funded before publishing</span>
       <h1 data-split>Find work.<br><span class="blue">Get paid.</span></h1>
-      <p class="lead" data-reveal=".2">Every bounty lists a sponsor, a reward, a deadline and the checks your work must pass. Claim one, submit your evidence, and the sponsor records the payment.</p>
+      <p class="lead" data-reveal=".2">Every bounty is funded before it goes live and lists a sponsor, a reward, a deadline and the checks your work must pass. Apply or claim, submit your evidence, get reviewed, get paid.</p>
       <div class="ctas" data-reveal=".35"><a class="btn btn-primary lg" href="#board">Browse the board {{icon:arrow}}</a><a class="btn btn-ghost lg" href="./post.html">{{icon:plus}} Post a bounty</a></div>
     </div>
     <p class="hint"><b>Drag</b> the globe · nodes light up<br>when you filter a category</p>
@@ -22,11 +22,12 @@
 
   <section class="section tight" id="board">
     <div class="wrap">
-      <div class="notice" data-reveal>{{icon:alert}}<p><b>These listings are sample data.</b> They show how the board will work during the pilot. Sponsors are placeholders, not real projects. Claims and submissions are saved on this device only, until moderated listings open.</p></div>
+      <div class="notice info" data-reveal id="board-note">{{icon:info}}<p><b>Funding is verified before a bounty is published.</b> Rewards are paid after the sponsor approves your work, and a payment shows as paid only once it is verified. Listings marked <b>Test</b> use test payments with no real value.</p></div>
       <div style="height:26px"></div>
       <div class="toolbar" role="search">
         <div class="input search">{{icon:search}}<input id="q" type="search" placeholder="Search bounties" aria-label="Search bounties" autocomplete="off"><button class="clear" type="button" aria-label="Clear search">{{icon:close}}</button></div>
-        <div class="input select"><select id="status" aria-label="Filter by status"><option value="all">All statuses</option><option value="open">Open</option><option value="claimed">Claimed</option><option value="review">In review</option><option value="complete">Complete</option></select></div>
+        <div class="input select"><select id="status" aria-label="Filter by status"><option value="all">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="under_review">Under review</option><option value="completed">Completed</option></select></div>
+        <div class="input" style="max-width:150px"><input id="minr" type="number" min="0" step="any" inputmode="decimal" placeholder="Min reward" aria-label="Minimum reward"></div>
         <div class="input select"><select id="sort" aria-label="Sort bounties"><option value="new">Newest</option><option value="reward">Highest reward</option><option value="deadline">Ending soon</option></select></div>
         <button class="goo-refresh" id="refresh" type="button" aria-label="Refresh listings"><span class="g"><i></i><i class="drop"></i><i class="drop"></i></span>{{icon:refresh}}</button>
       </div>
@@ -43,7 +44,7 @@
       <div class="grid g3" data-stagger>
         <div class="card" data-tilt><div class="ic-badge">{{icon:target}}</div><h3>Clear scope</h3><p>Deliverables and acceptance checks are written before anyone claims the task.</p></div>
         <div class="card" data-tilt><div class="ic-badge">{{icon:shield}}</div><h3>Moderated</h3><p>An admin reviews each listing for spam, misleading claims and prohibited work.</p></div>
-        <div class="card" data-tilt><div class="ic-badge">{{icon:coin}}</div><h3>Recorded payment</h3><p>The sponsor pays by the disclosed method, and the transaction reference is recorded.</p></div>
+        <div class="card" data-tilt><div class="ic-badge">{{icon:coin}}</div><h3>Verified payment</h3><p>Approval creates a reward obligation. It is marked paid only after the transfer is independently verified.</p></div>
       </div>
     </div>
   </section>
@@ -53,7 +54,7 @@
 
 <div class="drawer-bg" id="dbg"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-hidden="true">
-  <header><span class="chip sample">Sample</span><span class="status-pill" id="d-status"></span><button class="x" type="button" aria-label="Close details" data-close>{{icon:close}}</button></header>
+  <header><span id="d-chips"></span><span class="status-pill" id="d-status"></span><button class="x" type="button" aria-label="Close details" data-close>{{icon:close}}</button></header>
   <div class="body" id="d-body"></div>
 </aside>
 
