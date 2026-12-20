@@ -44,6 +44,7 @@
   box-shadow: 0 40px 120px rgba(0, 0, 0, .6), var(--glow); transform: translateY(24px) scale(.96); transition: transform .5s var(--spring); }
 .modal-bg .modal.wide { width: min(640px, 100%); }
 .modal-bg.open .modal { transform: none; }
+.modal-bg .modal p > svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; flex: none; }
 .modal h3 { font-size: 26px; margin: 0 0 10px; text-transform: none; }
 .modal .x { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
 .modal .x:hover { color: #fff; border-color: var(--ice); }
