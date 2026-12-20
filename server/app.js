@@ -60,8 +60,11 @@ r.post('/quote', async ({ db, body }) => { const qt = await B.quoteFor(db, await
 /* ---------- auth ---------- */
 r.post('/auth/nonce', async ({ db, body, req, ip }) => {
   const b = await body();
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'bounty').split(',')[0].trim();
-  return ok(await createNonce(db, { wallet: String(b.wallet || '').trim(), host, purpose: b.purpose === 'step_up' ? 'step_up' : 'login', ip }));
+  // the wallet checks that the message names the page asking for it: use the page's own origin
+  let host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
+  let origin = `https://${host}`;
+  try { const o = new URL(String(req.headers.origin || '')); if (o.host === host || !req.headers['x-forwarded-host']) { host = o.host; origin = o.origin; } } catch (e) { /* no Origin header */ }
+  return ok(await createNonce(db, { wallet: String(b.wallet || '').trim(), host, origin, purpose: b.purpose === 'step_up' ? 'step_up' : 'login', ip }));
 });
 r.post('/auth/verify', async ({ db, body, req, res, ip }) => { const b = await body(); const u = await walletLogin(db, req, res, { wallet: String(b.wallet || '').trim(), nonce: b.nonce, signature: b.signature, ip }); return ok({ user: M.meView(u) }); });
 r.post('/auth/demo', async ({ db, body, req, res, ip }) => { const b = await body(); const u = await demoLogin(db, req, res, { account: String(b.account || ''), ip }); return ok({ user: M.meView(u) }); });

@@ -10,27 +10,37 @@ import { BASE58 } from './lib/validate.js';
 const COOKIE = 'bnty_sid';
 const STEP_UP_MINUTES = 10;
 
-export function buildMessage({ wallet, host, nonce, issued, expires, purpose }) {
+/* Standard sign-in text (EIP-4361 style, "Xeris Sign-In v1"). The official Xeris Wallet signs it only
+   when the first line names the requesting page's host and every URI line is that page's origin, so a
+   phishing site cannot relay a BOUNTY challenge. Sensitive-action confirmations use the wallet's
+   "<host> asks you to confirm an admin action:" form, bound the same way. Printable ASCII only. */
+export function buildMessage({ wallet, host, origin, nonce, issued, expires, purpose }) {
+  const head = purpose === 'step_up'
+    ? `${host} asks you to confirm an admin action:`
+    : `${host} wants you to sign in with your Xeris account:`;
   return [
-    `BOUNTY wants you to ${purpose === 'step_up' ? 'confirm a sensitive action' : 'sign in'} with your Xeris address:`,
+    head,
     wallet,
     '',
-    'This signature proves you control this address.',
+    purpose === 'step_up'
+      ? 'Confirm a sensitive action on BOUNTY. This proves you control this address.'
+      : 'Sign in to BOUNTY. This proves you control this address.',
     'It does not authorise any transaction, transfer or token approval.',
     '',
-    `Domain: ${host}`,
+    `URI: ${origin}`,
+    'Version: 1',
     `Nonce: ${nonce}`,
     `Issued At: ${issued}`,
-    `Expires At: ${expires}`,
+    `Expiration Time: ${expires}`,
   ].join('\n');
 }
 
-export async function createNonce(db, { wallet, host, purpose = 'login', ip }) {
+export async function createNonce(db, { wallet, host, origin, purpose = 'login', ip }) {
   if (!BASE58.test(wallet || '')) throw badRequest('That is not a valid Xeris address.', { field: 'wallet' });
   if (!(await rateLimit(db, `nonce:${ip}`, 20, 60))) throw tooMany();
   const nonce = token(16);
   const issued = new Date(); const exp = new Date(issued.getTime() + 5 * 60 * 1000);
-  const message = buildMessage({ wallet, host, nonce, issued: issued.toISOString(), expires: exp.toISOString(), purpose });
+  const message = buildMessage({ wallet, host, origin: origin || `https://${host}`, nonce, issued: issued.toISOString(), expires: exp.toISOString(), purpose });
   await db.query('INSERT INTO auth_nonces (nonce, wallet, message, purpose, expires_at) VALUES ($1,$2,$3,$4,$5)', [nonce, wallet, message, purpose, exp]);
   await db.query("DELETE FROM auth_nonces WHERE expires_at < now() - interval '1 hour'");
   return { nonce, message, expiresAt: exp.toISOString() };
