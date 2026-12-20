@@ -1,37 +1,75 @@
-/* Independent Xeris payment verification.
-   OFF by default (XERIS_PAYMENTS_ENABLED). The explorer's /v2/tx/{sig} response schema is not documented
-   in xeris-sdk 4.0.0, so this verifier only confirms when it can read every field it needs and all of them
-   match. Anything else returns "unverifiable" and the payment stays pending. Never infer success. */
+/* Independent Xeris payment verification (read-only, no keys).
+   Checked against the live Xeris explorer (xeris-sdk 4.0.0 ports, Dec 2026):
+   - GET {explorer}/v2/account/{address}/transactions?page=N&page_size=M returns
+     { success, data: [{ signature, block_slot, from, to, amount (integer lamports), status, tx_type }] }
+     e.g. tx_type "sent:native_transfer" / "received:native_transfer", status "confirmed".
+   - GET {explorer}/v2/tx/{sig} often answers "Transaction not found" even for confirmed transfers,
+     so it is only used as a hint, never to reject.
+   - GET {explorer}/v2/stats returns { data: { current_slot } } for confirmation depth.
+   The payment is confirmed only when signature, sender, recipient, exact amount, native-transfer type,
+   confirmed status and confirmation depth all match. Anything else stays pending. Never infer success. */
 import { ENV } from '../env.js';
 
-const pick = (o, keys) => { for (const k of keys) { const val = k.split('.').reduce((a, p) => (a == null ? a : a[p]), o); if (val !== undefined && val !== null && val !== '') return val; } return undefined; };
+const PAGES = 2, PAGE_SIZE = 50, TIMEOUT_MS = 15000;   // the explorer can take ~9 s per page
+
+/* parse JSON keeping big integers exact: wrap "amount": 123 values as strings first */
+function parseExact(text) {
+  return JSON.parse(text.replace(/("(?:amount|lamports|block_slot|current_slot|slot)"\s*:\s*)(\d+)/g, '$1"$2"'));
+}
+
+async function getJson(url, fetchImpl) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const r = await fetchImpl(url, { signal: ctl.signal, headers: { accept: 'application/json' } });
+    const text = await r.text();
+    return { status: r.status, body: text ? parseExact(text) : null };
+  } finally { clearTimeout(t); }
+}
+
+/* find a signature in an account's history */
+async function findInAccount(base, address, sig, fetchImpl) {
+  for (let page = 1; page <= PAGES; page++) {
+    const { status, body } = await getJson(`${base}/v2/account/${encodeURIComponent(address)}/transactions?page=${page}&page_size=${PAGE_SIZE}`, fetchImpl);
+    if (status !== 200 || !body || body.success === false || !Array.isArray(body.data)) return { error: `The explorer answered ${status}.` };
+    const hit = body.data.find((x) => x && x.signature === sig);
+    if (hit) return { tx: hit };
+    if (body.data.length < PAGE_SIZE) break;
+  }
+  return { tx: null };
+}
 
 export async function verifyXerisTx({ txHash, expectedUnits, recipient, sender, fetchImpl = fetch }) {
   if (!ENV.xeris.enabled || !ENV.xeris.explorerUrl) return { status: 'unverifiable', detail: 'Xeris on-chain verification is not enabled on this deployment.' };
-  let j;
+  if (!recipient) return { status: 'unverifiable', detail: 'No recipient address to check against.' };
+  const base = ENV.xeris.explorerUrl;
+  let tx = null;
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
-    const r = await fetchImpl(`${ENV.xeris.explorerUrl}/v2/tx/${encodeURIComponent(txHash)}`, { signal: ctl.signal });
-    clearTimeout(t);
-    if (r.status === 404) return { status: 'not_found', detail: 'The network has no record of this transaction.' };
-    if (!r.ok) return { status: 'unverifiable', detail: `The explorer answered ${r.status}.` };
-    j = await r.json();
-  } catch (e) { return { status: 'unverifiable', detail: 'The explorer did not answer.' }; }
-  const tx = j && (j.transaction || j.tx || j.data || j);
-  const st = String(pick(tx, ['status', 'confirmationStatus', 'meta.status']) ?? '').toLowerCase();
-  const confirmations = Number(pick(tx, ['confirmations', 'meta.confirmations']) ?? (/(finalized|finalised)/.test(st) ? Infinity : NaN));
-  const from = pick(tx, ['from', 'sender', 'source', 'instruction.from']);
-  const to = pick(tx, ['to', 'recipient', 'destination', 'instruction.to']);
-  const amountRaw = pick(tx, ['lamports', 'amount_lamports', 'amountLamports', 'instruction.lamports']);
-  const failed = /(fail|error|reject)/.test(st) || (tx && tx.meta && tx.meta.err);
-  if (failed) return { status: 'failed', detail: 'The network reports this transaction failed.' };
-  if (!st || !from || !to || amountRaw === undefined) return { status: 'unverifiable', detail: 'The explorer response did not include sender, recipient, amount and status.' };
-  if (!/(confirmed|finalized|finalised|success)/.test(st)) return { status: 'unverifiable', detail: `Transaction status is "${st}".` };
-  if (Number.isFinite(confirmations) && confirmations < ENV.xeris.minConfirmations) return { status: 'unverifiable', detail: 'Not enough confirmations yet.' };
-  let amount; try { amount = BigInt(String(amountRaw)); } catch (e) { return { status: 'unverifiable', detail: 'Amount is not an integer lamport value.' }; }
-  const observed = { from: String(from), to: String(to), amount, status: st };
-  if (recipient && observed.to !== recipient) return { status: 'mismatch', detail: 'The recipient does not match.', observed };
+    // the recipient's history is the authority (treasury for funding, contributor for payouts)
+    const a = await findInAccount(base, recipient, txHash, fetchImpl);
+    if (a.error) return { status: 'unverifiable', detail: a.error };
+    tx = a.tx;
+  } catch (e) { return { status: 'unverifiable', detail: 'The Xeris explorer did not answer. It will be checked again.' }; }
+  if (!tx) return { status: 'not_found', detail: 'No matching transfer to the expected address yet. New transfers can take a moment to appear.' };
+
+  const st = String(tx.status || '').toLowerCase();
+  const type = String(tx.tx_type || tx.type || '').toLowerCase();
+  if (/(fail|error|reject)/.test(st) || tx.err) return { status: 'failed', detail: 'The network reports this transaction failed.' };
+  if (st !== 'confirmed' && st !== 'finalized') return { status: 'unverifiable', detail: `Transaction status is "${st || 'unknown'}".` };
+  if (!type.includes('native_transfer')) return { status: 'mismatch', detail: 'This is not a native XRS transfer.' };
+  let amount;
+  try { amount = BigInt(String(tx.amount)); } catch (e) { return { status: 'unverifiable', detail: 'The amount is not an exact integer.' }; }
+  const observed = { from: String(tx.from || ''), to: String(tx.to || ''), amount, status: st, slot: String(tx.block_slot ?? tx.slot ?? '') };
+  if (observed.to !== recipient) return { status: 'mismatch', detail: 'The recipient does not match.', observed };
   if (sender && observed.from !== sender) return { status: 'mismatch', detail: 'The sender does not match.', observed };
-  if (observed.amount !== BigInt(expectedUnits)) return { status: 'mismatch', detail: 'The amount does not match.', observed };
-  return { status: 'confirmed', detail: 'Network, sender, recipient, amount and confirmation all match.', observed };
+  if (observed.amount !== BigInt(expectedUnits)) return { status: 'mismatch', detail: `The amount does not match (expected ${expectedUnits}, got ${amount} base units).`, observed };
+
+  // confirmation depth
+  if (ENV.xeris.minConfirmations > 1 && observed.slot) {
+    try {
+      const { body } = await getJson(`${base}/v2/stats`, fetchImpl);
+      const cur = BigInt(String(body?.data?.current_slot ?? '0'));
+      if (cur - BigInt(observed.slot) < BigInt(ENV.xeris.minConfirmations)) return { status: 'unverifiable', detail: 'Waiting for more confirmations.', observed };
+    } catch (e) { return { status: 'unverifiable', detail: 'Could not read the current slot. It will be checked again.', observed }; }
+  }
+  return { status: 'confirmed', detail: 'Sender, recipient, exact amount, transfer type and confirmation all match on the Xeris network.', observed };
 }

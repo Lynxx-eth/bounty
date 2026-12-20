@@ -6,7 +6,8 @@ import { boot } from '../core/site.js';
 import { $, $$, esc, toast, cubeTabs } from '../core/fx.js';
 import { icon } from '../core/icons.js';
 import { get, post, qs } from '../core/api.js';
-import { loadSession, onSession, requireSignIn } from '../core/session.js';
+import { loadSession, onSession, requireSignIn, session, withStepUp } from '../core/session.js';
+import { payWithWallet, pendingTx, clearPendingTx } from '../core/pay.js';
 import { pill, money, testChip, when, day, bountyUrl, STATE_LABEL } from '../core/ui.js';
 import { act, modalForm, field, noteModal, eventsList, shortAddr } from '../core/widgets.js';
 import { towerScene } from '../three/tower.js';
@@ -111,9 +112,18 @@ async function listings() {
 }
 
 /* ---------- payments ---------- */
-let payFilter = '';
+let payFilter = '', bgChecked = false;
+/* once per visit: ask the server to re-check pending Xeris transfers, reload if anything moved */
+async function backgroundRecheck() {
+  if (bgChecked) return; bgChecked = true;
+  try {
+    const { checked } = await post('/admin/payments/recheck-all');
+    if (checked.some((c) => !['funding_pending', 'payout_pending'].includes(c.status))) { toast('A Xeris transfer was confirmed on the network.', 'ok'); reload(2); reload(0); }
+  } catch (e) { /* not enabled or rate limited: the manual buttons still work */ }
+}
 async function payments() {
   const el = $('#t-payments'); el.innerHTML = busy;
+  const cfg = session().config || {};
   try {
     const { payments: list } = await get(`/admin/payments${qs({ status: payFilter })}`);
     el.innerHTML = `<div class="adm-head"><h3>Payments</h3><div class="seg" id="pf">${[['', 'Needs action'], ['funded', 'Funded'], ['paid', 'Paid'], ['failed', 'Failed'], ['refunded', 'Refunded']].map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${payFilter === k}">${t}</button>`).join('')}</div></div>
@@ -122,14 +132,20 @@ async function payments() {
         const mine = p.evidenceBy === ME.id || p.createdBy === ME.id || p.recipientId === ME.id;
         const verify = ['funding_pending', 'payout_pending'].includes(p.status) && p.txHash && p.method === 'manual';
         const send = ['payout', 'refund'].includes(p.kind) && p.status === 'payout_pending' && p.method !== 'test' && !p.txHash;
+        const walletPay = send && cfg.xerisPayments && p.expected.currency === 'XRS' && p.recipientWallet;
+        const chainWait = p.method === 'xeris' && p.txHash && ['funding_pending', 'payout_pending'].includes(p.status);
+        const unrec = send && pendingTx(`payout:${p.ref}`);
         return `<div class="rowcard"><div class="top"><div class="who">${icon(p.kind === 'funding' ? 'wallet' : p.kind === 'refund' ? 'refresh' : 'coin')}<b>${esc(p.kind)} · ${money(p.expected)}</b>${p.isTest ? testChip() : ''}</div>${pill(p.status)}</div>
           <div class="meta"><span><a href="${bountyUrl(p.bounty.ref)}" style="color:inherit">${esc(p.bounty.title)}</a></span>${p.recipientName ? `<span>to ${esc(p.recipientName)}</span>` : ''}${p.payerName ? `<span>from ${esc(p.payerName)}</span>` : ''}<span class="mono-s">${esc(p.ref)}</span><span>${when(p.updatedAt)}</span></div>
           <span class="label-line ${p.isTest ? 'test' : ''}">${esc(p.label)}</span>
           ${p.txHash ? `<div class="mono-s">tx ${esc(p.txHash)}<br>from ${esc(p.payerWallet || '—')} → ${esc(p.recipientWallet || '—')}</div>` : ''}
           ${p.evidence ? `<div class="note">Evidence${p.evidenceName ? ` from ${esc(p.evidenceName)}` : ''}: ${esc(p.evidence)}</div>` : ''}
           <details><summary class="muted" style="cursor:pointer;font-size:13px">History</summary>${eventsList(p.events)}</details>
-          <div class="acts">${verify ? (mine ? '<span class="chip planned">Another admin must verify this</span>' : `<button class="btn sm btn-primary" type="button" data-pv="${esc(p.ref)}" data-amt="${esc(p.expected.display)}" data-cur="${esc(p.expected.currency)}">${icon('check')} Verify</button>`) : ''}
-            ${send ? `<button class="btn sm btn-primary" type="button" data-send="${esc(p.ref)}" data-amt="${esc(p.expected.display)} ${esc(p.expected.currency)}" data-to="${esc(p.recipientWallet || '')}">${icon('send')} Record transfer</button>` : ''}
+          ${unrec ? `<div class="note warn"><b>Sent from this browser but not recorded yet.</b> Signature <span class="mono-s">${esc(unrec.signature)}</span>. Do not send again: press "Record sent transfer".</div>` : ''}
+          <div class="acts">${chainWait ? `<span class="chip live">Checking the Xeris network automatically</span><button class="btn sm" type="button" data-rc="${esc(p.ref)}">${icon('refresh')} Recheck now</button>` : ''}
+            ${unrec ? `<button class="btn sm btn-primary" type="button" data-unrec="${esc(p.ref)}">${icon('check')} Record sent transfer</button>` : walletPay ? `<button class="btn sm btn-primary" type="button" data-wp="${esc(p.ref)}" data-units="${esc(p.expected.units)}" data-amt="${esc(p.expected.display)} ${esc(p.expected.currency)}" data-to="${esc(p.recipientWallet)}">${icon('wallet')} Pay with Xeris Wallet</button>` : ''}
+            ${verify ? (mine ? '<span class="chip planned">Another admin must verify this</span>' : `<button class="btn sm btn-primary" type="button" data-pv="${esc(p.ref)}" data-amt="${esc(p.expected.display)}" data-cur="${esc(p.expected.currency)}">${icon('check')} Verify</button>`) : ''}
+            ${send ? `<button class="btn sm btn-primary" type="button" data-send="${esc(p.ref)}" data-amt="${esc(p.expected.display)} ${esc(p.expected.currency)}" data-to="${esc(p.recipientWallet || '')}">${icon('send')} ${walletPay ? 'Record manually' : 'Record transfer'}</button>` : ''}
             ${p.status === 'payout_pending' && p.method === 'test' ? `<button class="btn sm" type="button" data-test="${esc(p.ref)}">${icon('coin')} Release test payment</button>` : ''}</div></div>`;
       }).join('') : '<p class="muted">Nothing here.</p>'}`;
     $$('#pf button', el).forEach((b) => { b.onclick = () => { payFilter = b.dataset.k; reload(2); }; });
@@ -150,7 +166,31 @@ async function payments() {
         submit: (x) => post(`/admin/payments/${encodeURIComponent(b.dataset.send)}/record`, x) });
       if (d) { toast('Transfer recorded. Waiting for independent verification.', 'ok'); reload(2); }
     }; });
-    $$('[data-test]', el).forEach((b) => { b.onclick = async () => { if (await act(b, () => post(`/payments/${encodeURIComponent(b.dataset.test)}/record`, { method: 'test' }), 'Test payment released.')) reload(2); }; });
+    const record = (ref, sig) => withStepUp(() => post(`/admin/payments/${encodeURIComponent(ref)}/record`, { method: 'xeris', txHash: sig.signature, payerWallet: sig.from }));
+    $('[data-wp]', el).forEach((b) => { b.onclick = async () => {
+      const ref = b.dataset.wp;
+      const ok = await modalForm({ title: 'Pay with Xeris Wallet', ic: 'wallet', cta: 'Open wallet',
+        intro: `Your Xeris Wallet will ask you to approve sending exactly <b>${esc(b.dataset.amt)}</b> to <span class="mono-s">${esc(b.dataset.to)}</span>${cfg.treasuryWallet ? ` from the treasury <span class="mono-s">${esc(shortAddr(cfg.treasuryWallet))}</span>` : ''}. Once it is sent, BOUNTY checks the Xeris network and marks it paid only on an exact match. No key ever leaves your wallet.`,
+        fields: '', submit: () => withStepUp(() => post(`/admin/payments/${encodeURIComponent(ref)}/record`, { method: 'xeris', dryRun: true })) });
+      if (!ok) return;
+      b.disabled = true; b.setAttribute('aria-busy', 'true');
+      let sig;
+      try { sig = await payWithWallet({ slot: `payout:${ref}`, to: b.dataset.to, units: b.dataset.units, expectFrom: cfg.treasuryWallet || null }); }
+      catch (e) { toast(e.message || 'The wallet did not send the transfer.', 'bad', 8000); b.disabled = false; b.removeAttribute('aria-busy'); return; }
+      try { await record(ref, sig); clearPendingTx(`payout:${ref}`); toast('Sent. Checking the Xeris network now.', 'ok'); }
+      catch (e) { toast(`Sent, but recording failed: ${e.message}. Press "Record sent transfer" to retry. Do not send again.`, 'bad', 8000); }
+      reload(2); reload(0);
+    }; });
+    $('[data-unrec]', el).forEach((b) => { b.onclick = async () => {
+      const ref = b.dataset.unrec, sig = pendingTx(`payout:${ref}`);
+      if (await act(b, () => record(ref, sig), 'Recorded. Checking the Xeris network now.')) { clearPendingTx(`payout:${ref}`); reload(2); reload(0); }
+    }; });
+    $('[data-rc]', el).forEach((b) => { b.onclick = async () => {
+      if (await act(b, async () => { const r = await post(`/payments/${encodeURIComponent(b.dataset.rc)}/recheck`); if (['funding_pending', 'payout_pending'].includes(r.payment.status)) throw new Error('Not confirmed yet. See History for the latest check.'); return r; }, 'Confirmed on the Xeris network.')) { reload(2); reload(0); }
+      else reload(2);
+    }; });
+    backgroundRecheck();
+    $('[data-test]', el).forEach((b) => { b.onclick = async () => { if (await act(b, () => post(`/payments/${encodeURIComponent(b.dataset.test)}/record`, { method: 'test' }), 'Test payment released.')) reload(2); }; });
   } catch (e) { el.innerHTML = err(e); }
 }
 

@@ -41,13 +41,25 @@ has its own copy. Never use preview mode for real money.
 | `BNTY_TEST_PAYMENTS` | `1` allows test payments (labelled "no real value") | follows `BNTY_DEMO` |
 | `ADMIN_WALLETS` | Comma-separated bootstrap admins, promoted when they sign in (logged). Keep it short; add other admins by invitation. To revoke a listed admin, remove them from this list too. | empty |
 | `TREASURY_WALLET` | Treasury address for real funding and payouts (can also be set in Admin → Settings) | empty → real funding closed |
-| `XERIS_PAYMENTS_ENABLED` | `1` enables on-chain verification | off |
-| `XERIS_EXPLORER_URL` | Explorer API base used for verification | empty |
+| `XERIS_PAYMENTS_ENABLED` | `1` turns on "Pay with Xeris Wallet" and automatic on-chain confirmation | off |
+| `XERIS_EXPLORER_URL` | Explorer API base used to confirm transfers. **Must be the mainnet explorer** for real money (testnet is `http://138.197.116.81:50008`, for trials only) | empty |
 | `XERIS_NETWORK`, `XERIS_MIN_CONFIRMATIONS` | Network name and confirmations | `xeris`, `1` |
 
-Xeris on-chain verification ships **off**: the explorer's transaction format is not documented, so
-the verifier refuses to mark anything paid unless every field can be read and matches. Until it is
-reviewed, real payments use manual verification by a second administrator.
+### Xeris wallet payments and automatic confirmation
+
+- **Paying:** sponsors fund, and admins send payouts, with one click. The official Xeris Wallet pops up
+  and the user approves the transfer there. The site builds the same native-transfer transaction as
+  `xeris-sdk` 4.0.0 (`src/js/core/xeristx.js`, checked byte-for-byte against the SDK). The server
+  never holds a key and never sends money by itself.
+- **Confirming:** the server reads the recipient's history on the explorer
+  (`/v2/account/{address}/transactions`) and moves a payment to funded or paid only when the
+  signature, sender, recipient, exact amount (integer base units), native-transfer type, confirmed status
+  and confirmation depth all match. Anything else stays pending and is noted in the payment history;
+  a mismatch or failure alerts the admins. Pages re-check pending transfers on their own.
+- **Network guard:** the wallet's RPC host must match the explorer host, so a wallet on testnet
+  cannot pay a mainnet deployment. Confirm the mainnet explorer URL with the Xeris team before launch.
+- **Safety nets:** a sent-but-unrecorded signature is kept in the browser so it is recorded, not sent
+  twice. Admins cannot send a payout they receive. Automated escrow remains Planned.
 
 ## Pages
 
@@ -73,7 +85,7 @@ reviewed, real payments use manual verification by a second administrator.
 - **Fees:** fixed per bounty when terms are confirmed. Default 10% deducted: a 100 XRS budget pays
   90 XRS to the contributor and 10 XRS to the platform. Money is stored as integers in base units.
 - **Payment labels:** test "Test transaction — no real value.", manual "Manually verified — not
-  automated escrow.", Xeris "Pending until independently confirmed."
+  automated escrow.", Xeris "Pending until independently confirmed." (confirmed automatically on an exact on-chain match)
 - **Security programs:** need verified written authorization before publishing; reports are private
   to the researcher, the owner and named reviewers. Admins see metadata only.
 - **Security model:** sign-in by signed message (no transaction), httpOnly session cookie, CSRF

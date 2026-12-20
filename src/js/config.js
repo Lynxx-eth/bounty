@@ -50,7 +50,7 @@ export const STATUS = {
   security:     { label: 'Private security reports',               status: 'pilot' },
   manualPay:    { label: 'Manually verified payments (not escrow)', status: 'pilot' },
   testPay:      { label: 'Test payments (no real value)',          status: 'pilot' },
-  xerisPay:     { label: 'Xeris on-chain payment verification',    status: 'planned' },
+  xerisPay:     { label: 'Pay with Xeris Wallet, confirmed on-chain', status: 'pilot' },
   token:        { label: 'BNTY token',                             status: 'planned' },
   bntyRewards:  { label: 'Rewards paid in BNTY',                   status: 'planned' },
   listingFees:  { label: 'BNTY listing fees',                      status: 'planned' },

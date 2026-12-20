@@ -11,6 +11,7 @@ import { loadSession, reloadSession, onSession, requireSignIn, signOut } from '.
 import { act, modalForm, field, disputeModal } from '../core/widgets.js';
 import { onWallet, walletState, connect, disconnect, refreshBalance, verifyTx, shortAddr } from '../core/wallet.js';
 import { CONFIG } from '../config.js';
+import { watchPayment } from '../core/pay.js';
 import { holoScene } from '../three/holo.js';
 
 const st = holoScene($('#holo-stage'));
@@ -144,9 +145,10 @@ function sponsor() {
 
 function payRow(p, { recipient }) {
   const canConfirm = recipient && p.status === 'payout_pending' && p.txHash && p.method !== 'test';
+  const chain = p.method === 'xeris' && p.txHash && ['funding_pending', 'payout_pending'].includes(p.status);
   return `<div class="rowcard"><div class="top"><div class="who">${icon(p.kind === 'funding' ? 'wallet' : p.kind === 'refund' ? 'refresh' : 'coin')}<b>${esc(p.kind[0].toUpperCase() + p.kind.slice(1))} · ${money(p.expected)}</b></div>${pill(p.status)}</div>
     <div class="meta"><span>${link(p.bounty.ref, p.bounty.title)}</span>${p.recipientName ? `<span>to ${esc(p.recipientName)}</span>` : ''}<span class="mono-s">${esc(p.ref)}</span><span>${when(p.createdAt)}</span></div>
-    <span class="label-line ${p.isTest ? 'test' : ''}">${esc(p.label)}</span>${p.txHash ? `<span class="mono-s">tx ${esc(p.txHash)}</span>` : ''}
+    <span class="label-line ${p.isTest ? 'test' : ''}">${esc(p.label)}</span>${p.txHash ? `<span class="mono-s">tx ${esc(p.txHash)}</span>` : ''}${chain ? '<span class="chip live">Checking the Xeris network automatically</span>' : ''}
     ${recipient && p.status === 'payout_pending' ? `<div class="acts">${canConfirm ? `<button class="btn sm btn-primary" type="button" data-confirm="${esc(p.ref)}">${icon('check')} Confirm receipt</button>` : ''}<button class="btn sm btn-ghost" type="button" data-dispute="${esc(p.ref)}" data-b="${esc(p.bounty.ref)}">${icon('flag')} Dispute</button></div>` : ''}</div>`;
 }
 
@@ -167,7 +169,11 @@ function payments() {
       fields: field('actualAmount', 'Amount received', { req: true, ph: 'e.g. 90' }), submit: (x) => post(`/payments/${encodeURIComponent(b.dataset.confirm)}/confirm-receipt`, x) });
     if (d) { toast('Receipt recorded.', 'ok'); load(); }
   }; });
-  $$('[data-dispute]', $('#p-pay')).forEach((b) => { b.onclick = async () => { if (await disputeModal({ bounty: b.dataset.b, payment: b.dataset.dispute })) load(); }; });
+  /* pending Xeris transfers confirm on their own: poll the server's network check a few times */
+  const watched = payments.watched || (payments.watched = new Set());
+  [...c.payments, ...s.payments].filter((p) => p.method === 'xeris' && p.txHash && ['funding_pending', 'payout_pending'].includes(p.status) && !watched.has(p.ref)).slice(0, 3)
+    .forEach((p) => { watched.add(p.ref); watchPayment(p.ref, { tries: 6, onDone: (np) => { watched.delete(p.ref); toast(np.status === 'paid' || np.status === 'funded' ? 'A Xeris payment was confirmed on the network.' : `A payment is now ${np.status}.`, np.status === 'failed' ? 'bad' : 'ok', 6000); load(); } }); });
+  $('[data-dispute]', $('#p-pay')).forEach((b) => { b.onclick = async () => { if (await disputeModal({ bounty: b.dataset.b, payment: b.dataset.dispute })) load(); }; });
   $('#pay-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const sig = $('#sig').value.trim(), btn = e.currentTarget.querySelector('button'), sw = btn.querySelector('.swap');

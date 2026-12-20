@@ -170,3 +170,28 @@ export function explorerLink(sig) {
   const t = CONFIG.network.explorerTxUrl;
   return t ? t.replace('{sig}', encodeURIComponent(sig)) : null;
 }
+
+/* Send native XRS from the connected Xeris Wallet. The wallet shows its own approval popup, signs and
+   submits; this site never sees a key. `blockhashFn` returns a recent blockhash from the network the
+   server verifies on, and `networkHost` (if known) must match the wallet's RPC host, so testnet XRS
+   can never be passed off as a real payment. Returns { signature, from }. */
+export async function sendXrs({ to, lamports, expectFrom = null, networkHost = null, blockhashFn }) {
+  if (!provider) provider = await waitForProvider(1500);
+  if (!provider) throw new Error('Xeris Wallet not found. Install it, refresh, and try again.');
+  if (!provider.signAndSendTransaction) throw new Error('This wallet cannot send transactions. Update the Xeris Wallet.');
+  if (state.status !== 'connected' && state.status !== 'wrong-network') await connect();
+  const from = state.address;
+  if (!from) throw new Error('Connect your Xeris Wallet first.');
+  if (expectFrom && from !== expectFrom) throw new Error(`Switch your Xeris Wallet to ${shortAddr(expectFrom)} before sending.`);
+  if (networkHost && provider.getRpcUrl) {
+    let host = null; try { host = new URL(await provider.getRpcUrl()).hostname; } catch (e) { host = null; }
+    if (host && host !== networkHost) throw new Error(`Your wallet is on a different network (${host}) from the one BOUNTY verifies on (${networkHost}). Switch networks in the wallet.`);
+  }
+  const { buildTransferTx } = await import('./xeristx.js');
+  const tx = await buildTransferTx({ from, to, lamports, blockhash: await blockhashFn() });
+  const out = await provider.signAndSendTransaction(tx);
+  let sig = out && (out.signature ?? out);
+  if (sig && typeof sig !== 'string') sig = b58(Uint8Array.from(sig.data || sig));
+  if (!sig || !/^[1-9A-HJ-NP-Za-km-z]{43,100}$/.test(sig)) throw new Error('The wallet did not return a transaction signature.');
+  return { signature: sig, from };
+}

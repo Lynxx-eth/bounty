@@ -9,6 +9,7 @@ import { icon } from '../core/icons.js';
 import { get, post, del, idemKey } from '../core/api.js';
 import { loadSession, reloadSession, onSession, requireSignIn, confirmModal } from '../core/session.js';
 import { catOf, pill, money, testChip, ava, when, day, daysLeft, STATE_LABEL } from '../core/ui.js';
+import { payWithWallet, pendingTx, clearPendingTx, watchPayment } from '../core/pay.js';
 import { act, uploader, fileLinks, modalForm, field, disputeModal, noteModal, shortAddr, eventsList, fieldError } from '../core/widgets.js';
 import { sealScene } from '../three/seal.js';
 
@@ -212,7 +213,7 @@ function sponsorCard() {
   if (s === 'draft') return `<div class="card side-card">${head('Draft', 'Only you can see this. Edit anything, then confirm the reward and fee to move to funding.')}
     <div class="stack"><button class="btn btn-primary" type="button" id="confirm-terms">${icon('check')} Confirm terms and fee</button><a class="btn" href="./post.html?edit=${encodeURIComponent(B.ref)}">${icon('pen')} Edit listing</a><button class="btn btn-ghost" type="button" data-sp="cancel">${icon('trash')} Delete draft</button></div></div>`;
   if (s === 'awaiting_funding') {
-    if (B.fundingStatus === 'funding_pending') return `<div class="card side-card">${head('Funding submitted', 'An administrator who did not submit the evidence checks the network, sender, recipient, asset and exact amount. The bounty can be published once funding is verified.')}<div class="loading-line" style="margin-top:10px"></div></div>`;
+    if (B.fundingStatus === 'funding_pending') return `<div class="card side-card" id="fund-wait">${head('Funding submitted', 'Checking the payment: sender, recipient, exact amount and confirmation. Xeris wallet payments are confirmed automatically, usually within a minute. Manual transfers are checked by an administrator who did not submit them.')}<div class="loading-line" style="margin-top:10px"></div><p class="muted" id="fund-wait-note" style="font-size:13px;margin:10px 0 0"></p></div>`;
     if (B.fundingStatus === 'funded') {
       const secWait = B.security && !B.security.authorization?.verified;
       return `<div class="card side-card">${head('Funded', secWait ? 'Funding is verified. An administrator still has to verify the written security-testing authorization before this program can publish.' : 'Funding is verified. Publish to open the bounty to contributors.')}
@@ -221,14 +222,14 @@ function sponsorCard() {
     const tw = cfg.treasuryWallet;
     const methods = [
       ['test', 'Test payment', 'Test transaction — no real value. For trying the full flow.', cfg.testPayments],
-      ['manual', 'Manual transfer', `Manually verified — not automated escrow. Send ${money(B.total.gross)} to the treasury, then paste the transaction hash.`, !!tw],
-      ['xeris', 'Xeris on-chain verification', 'Pending until independently confirmed. Planned: on until the explorer integration is reviewed.', cfg.xerisPayments && !!tw],
+      ['xeris', 'Pay with Xeris Wallet', `Pending until independently confirmed. Your wallet asks you to approve sending ${money(B.total.gross)} to the BOUNTY treasury; the network confirmation is checked automatically.`, cfg.xerisPayments && !!tw && B.total.gross.currency === 'XRS'],
+      ['manual', 'Manual transfer', `Manually verified — not automated escrow. Send ${money(B.total.gross)} to the treasury yourself, then paste the transaction hash.`, !!tw],
     ];
-    const first = methods.find((m) => m[3]);
+    const first = methods.find((m) => m[3] && m[0] === 'xeris') || methods.find((m) => m[3]);
     return `<div class="card side-card">${head('Fund this bounty', `Fund the full ${money(B.total.gross)} before publishing. BOUNTY never asks for your seed phrase or private key and never moves funds from your wallet.`)}
       <form class="inline-form" id="fundform" novalidate>
         <div class="method-pick" role="radiogroup" aria-label="Payment method">${methods.map(([k, t, d, on]) => `<label class="method${on ? '' : ' disabled'}${first && first[0] === k ? ' on' : ''}"><input type="radio" name="method" value="${k}" ${on ? '' : 'disabled'} ${first && first[0] === k ? 'checked' : ''}><span><b>${t}${on ? '' : ' · unavailable'}</b><small>${esc(d)}</small></span></label>`).join('')}</div>
-        <div id="manual-fields" ${first && first[0] !== 'test' ? '' : 'hidden'}>
+        <div id="manual-fields" ${first && first[0] === 'manual' ? '' : 'hidden'}>
           ${tw ? `<div class="field"><label>Treasury address</label><div class="addr-box"><span>${esc(tw)}</span><button class="btn sm btn-ghost" type="button" id="copy-tw" aria-label="Copy treasury address">${icon('copy')}</button></div><span class="help">Send exactly ${money(B.total.gross)}. Check the address in your wallet before you confirm.</span></div>` : ''}
           ${field('txHash', 'Transaction hash', { req: true, ph: 'Paste the signature of your transfer' })}
           ${field('payerWallet', 'Sending address', { ph: 'Defaults to your signed-in wallet' })}
@@ -351,6 +352,14 @@ function wireSide() {
       submit: (x) => { if (!x.acceptFee) throw new Error('Tick the box to accept the fee.'); return post(`/bounties/${encodeURIComponent(B.ref)}/confirm-terms`, { acceptFee: true }); } });
     if (d) { toast('Terms confirmed. Fund the bounty to publish it.', 'ok'); refresh(); }
   };
+  if ($('#fund-wait') && B.viewer.isSponsor) {
+    get(`/bounties/${encodeURIComponent(B.ref)}/payments`).then((r) => {
+      const p = r.payments.find((x) => x.kind === 'funding' && x.status === 'funding_pending');
+      if (!p) return;
+      $('#fund-wait-note').textContent = p.method === 'xeris' ? `Transaction ${p.txHash.slice(0, 10)}… · checking the Xeris network` : 'Waiting for an administrator to verify the transfer.';
+      if (p.method === 'xeris') watchPayment(p.ref, { onDone: (np) => { toast(np.status === 'funded' ? 'Funding confirmed on the Xeris network. You can publish now.' : `Funding is ${np.status}.`, np.status === 'funded' ? 'ok' : 'bad', 7000); refresh(); } });
+    }).catch(() => {});
+  }
   const td = $('#to-draft');
   if (td) td.onclick = async () => { if (await act(td, () => post(`/bounties/${encodeURIComponent(B.ref)}/back-to-draft`), 'Back to draft.')) refresh(); };
   const cw = $('#copy-tw');
@@ -361,17 +370,33 @@ function wireSide() {
     const sync = () => {
       const m = ff.querySelector('input[name="method"]:checked')?.value;
       $$('.method', ff).forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
-      const mf = $('#manual-fields'); if (mf) mf.hidden = m === 'test';
-      const sb = $('button[type="submit"]', ff); if (sb) sb.lastChild.textContent = m === 'test' ? ' Fund with test payment' : ' Submit funding for verification';
+      const mf = $('#manual-fields'); if (mf) mf.hidden = m !== 'manual';
+      const sb = $('button[type="submit"]', ff); if (sb) sb.lastChild.textContent = { test: ' Fund with test payment', xeris: ` Pay ${money(B.total.gross)} with Xeris Wallet`, manual: ' Submit funding for verification' }[m] || ' Submit';
     };
-    $$('input[name="method"]', ff).forEach((r) => r.addEventListener('change', sync)); sync();
+    $('input[name="method"]', ff).forEach((r) => r.addEventListener('change', sync)); sync();
+    if (pendingTx(`fund:${B.ref}`)) { const x = ff.querySelector('input[value="xeris"]'); if (x && !x.disabled) { x.checked = true; sync(); } toast('A wallet payment for this bounty was sent but not recorded. Press "Pay" to record it (it will not send again).', 'info', 9000); }
     ff.onsubmit = async (e) => {
       e.preventDefault();
       const method = ff.querySelector('input[name="method"]:checked')?.value;
       const body = { method, idempotencyKey: key };
-      if (method !== 'test') Object.assign(body, { txHash: ff.txHash.value.trim(), payerWallet: ff.payerWallet.value.trim(), evidence: ff.evidence.value.trim() });
-      const r = await act($('button[type="submit"]', ff), async () => { try { return await post(`/bounties/${encodeURIComponent(B.ref)}/fund`, body, { 'Idempotency-Key': key }); } catch (ex) { fieldError(ff, ex); throw ex; } });
-      if (r) { toast(r.payment.status === 'funded' ? 'Funded with a test payment. You can publish now.' : 'Funding submitted. An administrator will verify it.', 'ok', 6000); refresh(); }
+      if (method === 'manual') Object.assign(body, { txHash: ff.txHash.value.trim(), payerWallet: ff.payerWallet.value.trim(), evidence: ff.evidence.value.trim() });
+      if (method === 'xeris') {
+        const slot = `fund:${B.ref}`;
+        let sent = pendingTx(slot);
+        if (!sent) {
+          const ok = await confirmModal({ title: `Send ${Number(B.total.gross.display).toLocaleString('en-US')} ${B.currency}?`, body: `Your Xeris Wallet will ask you to approve sending exactly ${B.total.gross.display} ${B.currency} to the BOUNTY treasury (${S.config.treasuryWallet}). Check the amount and address in the wallet popup before you approve.`, cta: 'Open wallet', icon: 'wallet' });
+          if (!ok) return;
+          const btn = $('button[type="submit"]', ff); btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+          try { sent = await payWithWallet({ slot, to: S.config.treasuryWallet, units: B.total.gross.units }); }
+          catch (ex) { toast(/reject|denied|cancel/i.test(ex.message) ? 'Cancelled in the wallet. Nothing was sent.' : ex.message, 'bad', 7000); return; }
+          finally { btn.removeAttribute('aria-busy'); btn.disabled = false; }
+        }
+        Object.assign(body, { txHash: sent.signature, payerWallet: sent.from, idempotencyKey: `xeris-${sent.signature.slice(0, 40)}` });
+      }
+      const r = await act($('button[type="submit"]', ff), async () => { try { return await post(`/bounties/${encodeURIComponent(B.ref)}/fund`, body, { 'Idempotency-Key': body.idempotencyKey }); } catch (ex) { fieldError(ff, ex); throw ex; } });
+      if (method === 'xeris' && r) clearPendingTx(`fund:${B.ref}`);
+      if (method === 'xeris' && !r) toast('Your payment was sent but could not be recorded yet. Press the button again to retry recording; it will not send twice.', 'bad', 9000);
+      if (r) { toast(r.payment.status === 'funded' ? (method === 'test' ? 'Funded with a test payment. You can publish now.' : 'Payment confirmed on the Xeris network. You can publish now.') : method === 'xeris' ? 'Payment sent. Waiting for network confirmation; this page updates automatically.' : 'Funding submitted. An administrator will verify it.', 'ok', 7000); refresh(); }
     };
   }
   $$('[data-sp]', $('#b-side')).forEach((b) => { b.onclick = async () => {

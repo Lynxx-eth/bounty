@@ -25,11 +25,25 @@ r.get('/config', async ({ db }) => {
   const { rows: curs } = await db.query('SELECT code, name, decimals, enabled, note FROM currencies ORDER BY code');
   return ok({
     demo: ENV.demo, demoAccounts: ENV.demo ? Object.keys(DEMO_ACCOUNTS) : [], testPayments: ENV.testPayments,
-    xerisPayments: ENV.xeris.enabled && !!ENV.xeris.explorerUrl, persistent: db.persistent, dbKind: db.kind,
+    xerisPayments: ENV.xeris.enabled && !!ENV.xeris.explorerUrl, xerisNetwork: ENV.xeris.network,
+    xerisExplorerHost: (() => { try { return ENV.xeris.explorerUrl ? new URL(ENV.xeris.explorerUrl).hostname : null; } catch (e) { return null; } })(), persistent: db.persistent, dbKind: db.kind,
     feeBps: Number(s.fee_bps), feePolicy: s.fee_policy, treasuryWallet: await P.treasuryWallet(db) || null,
     categories: cats.map((c) => ({ id: c.id, name: c.name, description: c.description, hue: c.hue, icon: c.icon, isSecurity: c.is_security, active: c.active })),
     currencies: curs, methodLabels: P.METHOD_LABEL, allowedUploads: F.ALLOWED_EXT, maxUploadMb: ENV.maxUploadBytes / 1024 / 1024,
   });
+});
+r.get('/xeris/blockhash', async ({ db, ip }) => {
+  if (!ENV.xeris.enabled || !ENV.xeris.explorerUrl) throw new HttpError(409, 'xeris_disabled', 'Xeris payments are not enabled on this deployment.');
+  const { rateLimit } = await import('./lib/util.js');
+  if (!(await rateLimit(db, `bh:${ip}`, 30, 60))) throw new HttpError(429, 'rate_limited', 'Too many requests. Wait a moment.');
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(ENV.xeris.explorerUrl, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getLatestBlockhash', params: [] }) });
+    const j = await r.json();
+    const bh = j?.result?.value?.blockhash;
+    if (!bh || typeof bh !== 'string') throw new Error('no blockhash');
+    return ok({ blockhash: bh, network: ENV.xeris.network });
+  } catch (e) { throw new HttpError(502, 'xeris_unreachable', 'The Xeris network did not answer. Try again in a moment.'); } finally { clearTimeout(t); }
 });
 r.get('/categories', async ({ db }) => ok({ categories: (await db.query('SELECT * FROM categories WHERE active ORDER BY sort, name')).rows }));
 r.post('/quote', async ({ db, body }) => { const qt = await B.quoteFor(db, await body()); const { raw, cur, settings, ...view } = qt; return ok({ quote: view }); });
@@ -63,7 +77,8 @@ r.post('/bounties/:ref/back-to-draft', async (ctx) => { await B.backToDraft(ctx.
 r.post('/bounties/:ref/fund', async (ctx) => {
   const b = await ctx.body();
   const key = String(ctx.req.headers['idempotency-key'] || b.idempotencyKey || '');
-  const p = await P.fundBounty(ctx.db, requireUser(ctx), ctx.params.ref, { ...b, idempotencyKey: key }, ctx.ip);
+  let p = await P.fundBounty(ctx.db, requireUser(ctx), ctx.params.ref, { ...b, idempotencyKey: key }, ctx.ip);
+  if (p.method === 'xeris') p = await P.autoCheck(ctx.db, p.ref, ctx.user.id).catch(() => p);
   return ok({ payment: { ref: p.ref, status: p.status } });
 });
 r.post('/bounties/:ref/publish', async (ctx) => { await B.publish(ctx.db, requireUser(ctx), ctx.params.ref, ctx.ip); return ok(); });
@@ -136,7 +151,16 @@ r.get('/admin/categories', admin(async ({ db }) => ok({ categories: (await db.qu
 r.post('/admin/categories', admin(async (ctx, a) => { await A.upsertCategory(ctx.db, a, await ctx.body(), ctx.ip); return ok(); }));
 r.get('/admin/payments', admin(async ({ db, query }) => ok({ payments: await A.paymentQueue(db, query) })));
 r.post('/admin/payments/:ref/verify', admin(async (ctx, a) => { const p = await P.verifyManual(ctx.db, a, ctx.params.ref, await ctx.body(), ctx.ip); return ok({ payment: { ref: p.ref, status: p.status } }); }, { stepUp: true }));
-r.post('/admin/payments/:ref/record', admin(async (ctx, a) => { const p = await P.recordPayout(ctx.db, a, ctx.params.ref, await ctx.body(), ctx.ip); return ok({ payment: { ref: p.ref, status: p.status } }); }, { stepUp: true }));
+r.post('/admin/payments/:ref/record', admin(async (ctx, a) => {
+  let p = await P.recordPayout(ctx.db, a, ctx.params.ref, await ctx.body(), ctx.ip);
+  if (p.method === 'xeris' && p.tx_hash) p = await P.autoCheck(ctx.db, p.ref, a.id).catch(() => p);
+  return ok({ payment: { ref: p.ref, status: p.status } });
+}, { stepUp: true }));
+r.post('/admin/payments/recheck-all', admin(async ({ db }, a) => {
+  const out = [];
+  for (const pref of await P.pendingChainRefs(db)) { const p = await P.autoCheck(db, pref, a.id).catch(() => null); if (p) out.push({ ref: p.ref, status: p.status }); }
+  return ok({ checked: out });
+}));
 r.get('/admin/disputes', admin(async ({ db, query }) => ok({ disputes: await D.listDisputes(db, query) })));
 r.post('/admin/disputes/:ref/resolve', admin(async (ctx, a) => { await D.resolveDispute(ctx.db, a, ctx.params.ref, await ctx.body(), ctx.ip); return ok(); }, { stepUp: true }));
 r.get('/admin/settings', admin(async ({ db }) => { const s = await getSettings(db); return ok({ settings: { feeBps: Number(s.fee_bps), feePolicy: s.fee_policy, treasuryWallet: s.treasury_wallet || '' } }); }));
