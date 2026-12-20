@@ -321,4 +321,11 @@ CREATE TABLE rate_limits (
   count int NOT NULL
 )`,
   },
+  {
+    /* signed Xeris transfers are checked, stored, then submitted by the server (the wallet only signs) */
+    id: '002_xeris_signed_tx',
+    sql: `ALTER TABLE payments ADD COLUMN IF NOT EXISTS signed_tx text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS submitted_at timestamptz;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS submit_slot numeric(20,0)`,
+  },
 ];

@@ -43,24 +43,30 @@ has its own copy. Never use preview mode for real money.
 | `TREASURY_WALLET` | Treasury address for real funding and payouts (can also be set in Admin → Settings) | empty → real funding closed |
 | `XERIS_PAYMENTS_ENABLED` | `1` turns on "Pay with Xeris Wallet" and automatic on-chain confirmation | off |
 | `XERIS_EXPLORER_URL` | Explorer **API** base used to confirm transfers. Mainnet: `https://explorer-api.xerisweb.com` (the API behind explorer.xerisweb.com). Testnet, trials only: `http://138.197.116.81:50008` | empty |
+| `XERIS_RPC_URL` | Node that accepts signed transfers. Defaults to `https://mainnetrpc.xerisweb.com` when the explorer is the mainnet one | derived |
 | `XERIS_NETWORK`, `XERIS_MIN_CONFIRMATIONS` | Network name and confirmations | `xeris`, `1` |
 
 ### Xeris wallet payments and automatic confirmation
 
-- **Paying:** sponsors fund, and admins send payouts, with one click. The official Xeris Wallet pops up
-  and the user approves the transfer there. The site builds the same native-transfer transaction as
-  `xeris-sdk` 4.0.0 (`src/js/core/xeristx.js`, checked byte-for-byte against the SDK). The server
-  never holds a key and never sends money by itself.
+- **Paying:** sponsors fund, and admins send payouts, with one click. The official Xeris Wallet (1.2.x)
+  only *signs* (`signTransaction`); it does not submit. BOUNTY builds the exact native transfer the wallet
+  builds itself (`src/js/core/xeristx.js`, identical bytes to the wallet's `buildNativeTransfer`), the
+  wallet shows sender, recipient and amount and returns `{ signature, signedTransaction }`.
+- **Checked before it is sent:** the server decodes the signed transfer and refuses it unless the
+  signature is valid, the sender is the signed-in sponsor (or the treasury for payouts), the recipient is
+  the treasury (or the contributor) and the amount is exact (`server/services/xeriswire.js`). Only then
+  is it recorded and submitted to the node (`POST {XERIS_RPC_URL}/submit { tx_base64 }`). So a transfer is
+  never on the network without being recorded, and the server never holds a key.
 - **Confirming:** the server reads the recipient's history on the explorer
   (`/v2/account/{address}/transactions`) and moves a payment to funded or paid only when the
   signature, sender, recipient, exact amount (integer base units), native-transfer type, confirmed status
-  and confirmation depth all match. Anything else stays pending and is noted in the payment history;
-  a mismatch or failure alerts the admins. Pages re-check pending transfers on their own.
-- **Network guard:** a wallet whose RPC host belongs to the other Xeris network is stopped before sending.
-  The server check is the real guard: a transfer on the wrong network never appears in the verifying
-  explorer, so it is never marked paid.
-- **Safety nets:** a sent-but-unrecorded signature is kept in the browser so it is recorded, not sent
-  twice. Admins cannot send a payout they receive. Automated escrow remains Planned.
+  and confirmation depth all match. The node answering "ok" is not proof: an empty wallet's transfer is
+  accepted and then never confirms.
+- **Never stuck:** a transfer the node refuses, that fails on chain, or that is not confirmed within
+  ~600 slots (or 30 minutes) is cleared: funding becomes failed and the sponsor can fund again; a payout
+  returns to "send". Nothing is marked paid on the way.
+- **Network guard:** the wallet signs on Mainnet only; a wallet on the testnet RPC is stopped before signing.
+- Admins cannot send a payout they receive. Automated escrow remains Planned.
 
 ## Pages
 

@@ -18,7 +18,7 @@ import { audit } from './lib/util.js';
    A wallet on one network must not pay a deployment that verifies on the other. */
 const KNOWN_XERIS = [
   { network: 'mainnet', hosts: ['explorer-api.xerisweb.com', 'mainnetrpc.xerisweb.com'] },
-  { network: 'testnet', hosts: ['138.197.116.81'] },
+  { network: 'testnet', hosts: ['138.197.116.81', 'rpc.xerisweb.com'] },
 ];
 
 const r = router();
@@ -45,14 +45,11 @@ r.get('/xeris/blockhash', async ({ db, ip }) => {
   if (!ENV.xeris.enabled || !ENV.xeris.explorerUrl) throw new HttpError(409, 'xeris_disabled', 'Xeris payments are not enabled on this deployment.');
   const { rateLimit } = await import('./lib/util.js');
   if (!(await rateLimit(db, `bh:${ip}`, 30, 60))) throw new HttpError(429, 'rate_limited', 'Too many requests. Wait a moment.');
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-  try {
-    const r = await fetch(ENV.xeris.explorerUrl, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getLatestBlockhash', params: [] }) });
-    const j = await r.json();
-    const bh = j?.result?.value?.blockhash;
-    if (!bh || typeof bh !== 'string') throw new Error('no blockhash');
-    return ok({ blockhash: bh, network: ENV.xeris.network });
-  } catch (e) { throw new HttpError(502, 'xeris_unreachable', 'The Xeris network did not answer. Try again in a moment.'); } finally { clearTimeout(t); }
+  const W = await import('./services/xeriswire.js');
+  for (const attempt of [() => W.latestBlockhash(), () => W.latestBlockhash(fetch, ENV.xeris.explorerUrl), () => W.latestBlockhash()]) {
+    try { return ok({ blockhash: await attempt(), network: ENV.xeris.network }); } catch (e) { /* try the next */ }
+  }
+  throw new HttpError(502, 'xeris_unreachable', 'The Xeris network did not answer. Try again in a moment.');
 });
 r.get('/categories', async ({ db }) => ok({ categories: (await db.query('SELECT * FROM categories WHERE active ORDER BY sort, name')).rows }));
 r.post('/quote', async ({ db, body }) => { const qt = await B.quoteFor(db, await body()); const { raw, cur, settings, ...view } = qt; return ok({ quote: view }); });
@@ -90,8 +87,9 @@ r.post('/bounties/:ref/fund', async (ctx) => {
   const b = await ctx.body();
   const key = String(ctx.req.headers['idempotency-key'] || b.idempotencyKey || '');
   let p = await P.fundBounty(ctx.db, requireUser(ctx), ctx.params.ref, { ...b, idempotencyKey: key }, ctx.ip);
-  if (p.method === 'xeris') p = await P.autoCheck(ctx.db, p.ref, ctx.user.id).catch(() => p);
-  return ok({ payment: { ref: p.ref, status: p.status } });
+  if (p.method === 'xeris' && p.signed_tx) p = await P.submitPending(ctx.db, p.ref).catch(() => p);
+  else if (p.method === 'xeris') p = await P.autoCheck(ctx.db, p.ref, ctx.user.id).catch(() => p);
+  return ok({ payment: { ref: p.ref, status: p.status, submitted: !!p.submitted_at, txHash: p.tx_hash } });
 });
 r.post('/bounties/:ref/publish', async (ctx) => { await B.publish(ctx.db, requireUser(ctx), ctx.params.ref, ctx.ip); return ok(); });
 r.post('/bounties/:ref/pause', async (ctx) => { await B.pause(ctx.db, requireUser(ctx), ctx.params.ref, await ctx.body(), ctx.ip); return ok(); });
@@ -127,7 +125,7 @@ r.post('/submissions/:id/review', async (ctx) => { const x = await W.reviewSubmi
 r.get('/bounties/:ref/payments', async (ctx) => ok({ payments: await P.bountyPayments(ctx.db, requireUser(ctx), ctx.params.ref) }));
 r.post('/payments/:ref/record', async (ctx) => { const p = await P.recordPayout(ctx.db, requireUser(ctx), ctx.params.ref, await ctx.body(), ctx.ip); return ok({ payment: { ref: p.ref, status: p.status } }); });
 r.post('/payments/:ref/confirm-receipt', async (ctx) => { const p = await P.confirmReceipt(ctx.db, requireUser(ctx), ctx.params.ref, await ctx.body(), ctx.ip); return ok({ payment: { ref: p.ref, status: p.status } }); });
-r.post('/payments/:ref/recheck', async (ctx) => { const p = await P.recheckChain(ctx.db, requireUser(ctx), ctx.params.ref); return ok({ payment: { ref: p.ref, status: p.status } }); });
+r.post('/payments/:ref/recheck', async (ctx) => { const p = await P.recheckChain(ctx.db, requireUser(ctx), ctx.params.ref); return ok({ payment: { ref: p.ref, status: p.status, txHash: p.tx_hash || null } }); });
 
 /* ---------- files ---------- */
 r.post('/files', async (ctx) => ok({ file: await F.upload(ctx.db, requireUser(ctx), await ctx.body(), ctx.ip) }));
@@ -165,7 +163,8 @@ r.get('/admin/payments', admin(async ({ db, query }) => ok({ payments: await A.p
 r.post('/admin/payments/:ref/verify', admin(async (ctx, a) => { const p = await P.verifyManual(ctx.db, a, ctx.params.ref, await ctx.body(), ctx.ip); return ok({ payment: { ref: p.ref, status: p.status } }); }, { stepUp: true }));
 r.post('/admin/payments/:ref/record', admin(async (ctx, a) => {
   let p = await P.recordPayout(ctx.db, a, ctx.params.ref, await ctx.body(), ctx.ip);
-  if (p.method === 'xeris' && p.tx_hash) p = await P.autoCheck(ctx.db, p.ref, a.id).catch(() => p);
+  if (p.method === 'xeris' && p.signed_tx) p = await P.submitPending(ctx.db, p.ref).catch(() => p);
+  else if (p.method === 'xeris' && p.tx_hash) p = await P.autoCheck(ctx.db, p.ref, a.id).catch(() => p);
   return ok({ payment: { ref: p.ref, status: p.status } });
 }, { stepUp: true }));
 r.post('/admin/payments/recheck-all', admin(async ({ db }, a) => {

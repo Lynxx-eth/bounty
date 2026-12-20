@@ -10,6 +10,18 @@ import { U, toUnits } from '../lib/money.js';
 import { ENV } from '../env.js';
 import { getSettings, currencyMap, money, bountyByRef, bountyById, canReview } from './common.js';
 import { verifyXerisTx } from './xeris.js';
+import { decodeSignedTransfer, submitSigned } from './xeriswire.js';
+
+/* a wallet-signed XRS transfer must be exactly what BOUNTY expects before anything is stored or sent */
+function checkSignedTransfer(signedTx, { from, to, units }) {
+  let t;
+  try { t = decodeSignedTransfer(signedTx); } catch (e) { throw badRequest(`The wallet returned an unexpected transaction: ${e.message}`); }
+  if (!t.validSig) throw badRequest('The wallet signature on this transfer is not valid.');
+  if (from && t.from !== from) throw badRequest(`This transfer is signed by ${t.from.slice(0, 4)}…${t.from.slice(-4)}, not the expected wallet ${from.slice(0, 4)}…${from.slice(-4)}. Switch wallets and try again.`);
+  if (t.to !== to) throw badRequest('This transfer does not go to the expected address. Nothing was sent.');
+  if (t.lamports !== BigInt(units)) throw badRequest('This transfer is not for the exact amount. Nothing was sent.');
+  return t;
+}
 
 export const METHOD_LABEL = {
   manual: 'Manually verified — not automated escrow.',
@@ -76,18 +88,20 @@ const FUND_SPEC = {
   payerWallet: v.str({ max: 60, label: 'Sending address' }),
   evidence: v.str({ max: 2000, label: 'Evidence' }),
   idempotencyKey: v.str({ min: 8, max: 80, label: 'Idempotency key' }),
+  signedTransaction: v.str({ max: 8192, label: 'Signed transaction' }),
 };
 
 export async function fundBounty(db, user, bref, body, ip) {
   const d = check(body, FUND_SPEC);
   try {
     return await db.tx(async (q) => {
+      const b = await bountyByRef(q, bref, { lock: true });
       const existing = await byIdempotency(q, `fund:${d.idempotencyKey}`);
       if (existing) {
-        if (existing.created_by !== user.id) throw conflict('This request was already processed.');
+        // a repeated request returns its own result, and only for the same bounty and person
+        if (existing.created_by !== user.id || existing.bounty_id !== b.id) throw conflict('This payment was already used for another request. Each transfer can be used once.');
         return existing;
       }
-      const b = await bountyByRef(q, bref, { lock: true });
       if (b.sponsor_id !== user.id) throw forbidden('Only the sponsor can fund this bounty.');
       if (b.status !== 'awaiting_funding') throw conflict('Confirm the bounty terms and fee before funding.');
       if (!['unfunded'].includes(b.funding_status)) throw conflict(b.funding_status === 'funding_pending' ? 'A funding payment is already waiting for verification.' : 'This bounty is already funded.');
@@ -106,11 +120,17 @@ export async function fundBounty(db, user, bref, body, ip) {
         if (b.is_test) throw conflict('This bounty uses test payments. Real payments cannot be mixed in.');
         const to = await treasury(q);
         if (!to) throw conflict('The BOUNTY treasury address is not published yet, so real funding is not open. Use test mode or try later.');
-        if (!TXHASH.test(d.txHash)) throw badRequest('Enter the transaction hash of your payment.', { field: 'txHash' });
-        if (d.payerWallet && !BASE58.test(d.payerWallet)) throw badRequest('The sending address is not valid.', { field: 'payerWallet' });
         if (d.method === 'xeris' && !ENV.xeris.enabled) throw conflict('Xeris on-chain verification is not enabled yet. Use manual verification.');
         if (d.method === 'xeris' && b.currency !== 'XRS') throw conflict('Xeris wallet payments are for XRS bounties. Use manual verification.');
-        p = await insert(q, { ...base, status: 'funding_pending', tx_hash: d.txHash, payer_wallet: d.payerWallet || user.wallet, recipient_wallet: to, evidence: d.evidence || null, evidence_by: user.id });
+        let signed = null;
+        if (d.method === 'xeris' && d.signedTransaction) {
+          // wallet-signed transfer: checked here, then submitted by the server after this is saved
+          signed = checkSignedTransfer(d.signedTransaction, { from: user.wallet, to, units: amount });
+          d.txHash = signed.signature; d.payerWallet = signed.from;
+        }
+        if (!TXHASH.test(d.txHash)) throw badRequest('Enter the transaction hash of your payment.', { field: 'txHash' });
+        if (d.payerWallet && !BASE58.test(d.payerWallet)) throw badRequest('The sending address is not valid.', { field: 'payerWallet' });
+        p = await insert(q, { ...base, status: 'funding_pending', tx_hash: d.txHash, payer_wallet: d.payerWallet || user.wallet, recipient_wallet: to, evidence: d.evidence || null, evidence_by: user.id, ...(signed ? { signed_tx: signed.base64 } : {}) });
         await event(q, p, null, 'funding_pending', user.id, d.method === 'manual' ? 'Evidence submitted for manual verification' : `${METHOD_LABEL.xeris} Checking the Xeris network automatically.`);
         for (const a of await admins(q)) await notify(q, a, { kind: 'payment.verify', title: `Funding to verify: ${b.title}`, link: './admin.html#payments' });
       }
@@ -153,7 +173,7 @@ export async function createPayoutObligation(q, { bounty, submission = null, rep
 
 /* release / record a payout transfer */
 export async function recordPayout(db, user, pref, body, ip) {
-  const d = check(body, { method: v.oneOf(['manual', 'test', 'xeris']), txHash: v.str({ max: 120 }), payerWallet: v.str({ max: 60 }), evidence: v.str({ max: 2000 }), dryRun: v.bool() });
+  const d = check(body, { method: v.oneOf(['manual', 'test', 'xeris']), txHash: v.str({ max: 120 }), payerWallet: v.str({ max: 60 }), evidence: v.str({ max: 2000 }), dryRun: v.bool(), signedTransaction: v.str({ max: 8192 }) });
   try {
     return await db.tx(async (q) => {
       const p = await paymentByRef(q, pref, { lock: true });
@@ -177,10 +197,16 @@ export async function recordPayout(db, user, pref, body, ip) {
       if (d.method === 'xeris' && !ENV.xeris.enabled) throw conflict('Xeris on-chain verification is not enabled yet.');
       if (d.method === 'xeris' && p.currency !== 'XRS') throw conflict('Xeris on-chain confirmation is for XRS payments. Use manual verification.');
       if (!p.recipient_wallet) throw conflict('The recipient has no wallet address on record.');
-      if (d.dryRun) return p;   // pre-flight before the admin's wallet sends anything
+      if (d.dryRun) return p;   // pre-flight before the admin's wallet signs anything
+      let signed = null;
+      if (d.method === 'xeris' && d.signedTransaction) {
+        const tw = await treasury(q);
+        signed = checkSignedTransfer(d.signedTransaction, { from: tw || null, to: p.recipient_wallet, units: U(p.expected_units) });
+        d.txHash = signed.signature; d.payerWallet = signed.from;
+      }
       if (!TXHASH.test(d.txHash)) throw badRequest('Enter the transaction hash.', { field: 'txHash' });
-      let np = await q.query('UPDATE payments SET tx_hash = $2, payer_wallet = $3, evidence = $4, evidence_by = $5, payer_id = $5, method = $6, updated_at = now() WHERE id = $1 RETURNING *',
-        [p.id, d.txHash, d.payerWallet || (await treasury(q)) || null, d.evidence || null, user.id, d.method]).then((r) => r.rows[0]);
+      let np = await q.query('UPDATE payments SET tx_hash = $2, payer_wallet = $3, evidence = $4, evidence_by = $5, payer_id = $5, method = $6, signed_tx = $7, submitted_at = NULL, updated_at = now() WHERE id = $1 RETURNING *',
+        [p.id, d.txHash, d.payerWallet || (await treasury(q)) || null, d.evidence || null, user.id, d.method, signed ? signed.base64 : null]).then((r) => r.rows[0]);
       await event(q, np, p.status, np.status, user.id, 'Transfer recorded. Waiting for independent verification.', { txHash: d.txHash });
       if (np.recipient_id) await notify(q, np.recipient_id, { kind: 'payment.sent', title: `Payment sent: confirm receipt for ${b.title}`, body: 'Check your wallet, then confirm the amount you received.', link: './dashboard.html#payments' });
       if (['paid', 'refunded'].includes(np.status)) await afterSettled(q, np, b, user, ip);
@@ -257,15 +283,62 @@ export async function recheckChain(db, user, pref) {
 
 /* Automatic confirmation: read the chain outside any transaction, then apply the result atomically.
    Safe to call often; rate limited per payment. Only an exact match moves the payment forward. */
-export async function autoCheck(db, pref, actorId = null) {
+/* hand a checked, signed transfer to the Xeris network (safe to repeat: the node dedupes by signature) */
+export async function submitPending(db, pref) {
   const p = await paymentByRef(db, pref);
+  if (p.method !== 'xeris' || !p.signed_tx || p.submitted_at || !['funding_pending', 'payout_pending'].includes(p.status)) return p;
+  const r = await submitSigned(p.signed_tx, p.tx_hash);
+  let slot = null;
+  try { const s = await fetch(`${ENV.xeris.explorerUrl}/v2/stats`).then((x) => x.text()); slot = (/"current_slot"\s*:\s*(\d+)/.exec(s) || [])[1] || null; } catch (e) { /* unknown */ }
+  return db.tx(async (q) => {
+    const cur = await paymentByRef(q, pref, { lock: true });
+    if (cur.tx_hash !== p.tx_hash || cur.submitted_at) return cur;
+    if (r.ok || r.unknown) {
+      const { rows } = await q.query('UPDATE payments SET submitted_at = now(), submit_slot = $2, updated_at = now() WHERE id = $1 RETURNING *', [cur.id, slot]);
+      await event(q, cur, cur.status, cur.status, null, r.ok ? 'Sent to the Xeris network. Waiting for confirmation.' : r.detail, { mode: 'xeris', submit: r.ok ? 'ok' : 'unknown' });
+      return rows[0];
+    }
+    // the node refused it: nothing moved. Clear it so the payer can sign again.
+    await event(q, cur, cur.status, cur.status, null, `The Xeris network refused this transfer (${r.detail}). Nothing was sent. Please try again.`, { mode: 'xeris', submit: 'rejected' });
+    return expireSigned(q, cur, null);
+  });
+}
+
+/* a signed transfer that can no longer land: funding fails (sponsor may fund again), payouts return to "send" */
+async function expireSigned(q, cur, actorId) {
+  if (cur.kind === 'funding') {
+    const np = await move(q, cur, 'failed', actorId, 'Not confirmed on the Xeris network in time. Nothing was received. You can fund again.', { signed_tx: null });
+    await recomputeFunding(q, cur.bounty_id);
+    return np;
+  }
+  const { rows } = await q.query('UPDATE payments SET tx_hash = NULL, signed_tx = NULL, submitted_at = NULL, submit_slot = NULL, payer_wallet = NULL, updated_at = now() WHERE id = $1 RETURNING *', [cur.id]);
+  await event(q, cur, cur.status, cur.status, actorId, 'Not confirmed on the Xeris network in time. Nothing was sent. Send it again.');
+  return rows[0];
+}
+
+const EXPIRE_SLOTS = 600n;   // a blockhash is valid for ~150 slots; allow generous slack before giving up
+
+export async function autoCheck(db, pref, actorId = null) {
+  let p = await paymentByRef(db, pref);
   if (p.method !== 'xeris' || !p.tx_hash || !['funding_pending', 'payout_pending'].includes(p.status)) return p;
   if (!(await rateLimit(db, `chain:${p.ref}`, 6, 60))) return p;
+  if (p.signed_tx && !p.submitted_at) { p = await submitPending(db, pref); if (!p.tx_hash || !['funding_pending', 'payout_pending'].includes(p.status)) return p; }
   const r = await verifyXerisTx({ txHash: p.tx_hash, expectedUnits: U(p.expected_units), recipient: p.recipient_wallet, sender: p.payer_wallet });
+  let nowSlot = null;
+  if (r.status === 'not_found' && p.signed_tx && p.submit_slot) {
+    try { const s = await fetch(`${ENV.xeris.explorerUrl}/v2/stats`).then((x) => x.text()); nowSlot = (/"current_slot"\s*:\s*(\d+)/.exec(s) || [])[1] || null; } catch (e) { /* unknown */ }
+  }
   return db.tx(async (q) => {
     const cur = await paymentByRef(q, pref, { lock: true });
     if (cur.status !== p.status || cur.tx_hash !== p.tx_hash) return cur;   // changed meanwhile
     const b = await bountyById(q, cur.bounty_id, { lock: true });
+    const stale = (nowSlot && cur.submit_slot && BigInt(nowSlot) > BigInt(cur.submit_slot) + EXPIRE_SLOTS) ||
+      (!cur.submit_slot && cur.submitted_at && Date.now() - new Date(cur.submitted_at).getTime() > 30 * 60 * 1000);
+    if (r.status === 'not_found' && cur.signed_tx && stale) return expireSigned(q, cur, actorId);
+    if (r.status === 'failed' && cur.signed_tx) {
+      await event(q, cur, cur.status, cur.status, actorId, `Chain check: ${r.detail} Nothing was transferred.`, { mode: 'xeris', status: r.status });
+      return expireSigned(q, cur, actorId);
+    }
     if (r.status === 'confirmed') {
       const to = cur.kind === 'funding' ? 'funded' : cur.kind === 'refund' ? 'refunded' : 'paid';
       const np = await move(q, cur, to, actorId, 'Independently confirmed on the Xeris network', { actual_units: r.observed.amount.toString(), verified_at: new Date(),
@@ -285,7 +358,7 @@ export async function autoCheck(db, pref, actorId = null) {
 
 /* re-check every pending Xeris payment (admin button / page loads) */
 export async function pendingChainRefs(db) {
-  const { rows } = await db.query("SELECT ref FROM payments WHERE method = 'xeris' AND tx_hash IS NOT NULL AND status IN ('funding_pending','payout_pending') ORDER BY updated_at LIMIT 3");
+  const { rows } = await db.query("SELECT ref FROM payments WHERE method = 'xeris' AND tx_hash IS NOT NULL AND status IN ('funding_pending','payout_pending') ORDER BY (submitted_at IS NULL AND signed_tx IS NOT NULL) DESC, updated_at LIMIT 3");
   return rows.map((x) => x.ref);
 }
 

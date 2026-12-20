@@ -171,28 +171,27 @@ export function explorerLink(sig) {
   return t ? t.replace('{sig}', encodeURIComponent(sig)) : null;
 }
 
-/* Send native XRS from the connected Xeris Wallet. The wallet shows its own approval popup, signs and
-   submits; this site never sees a key. `blockhashFn` returns a recent blockhash from the network the
-   server verifies on. A wallet whose RPC host belongs to the other Xeris network (`otherNetworkHosts`)
-   is stopped before sending; the server check is the real guard, since a transfer on the wrong network
-   never appears in the verifying explorer and so is never marked paid. Returns { signature, from }. */
-export async function sendXrs({ to, lamports, expectFrom = null, otherNetworkHosts = [], blockhashFn }) {
+/* Sign a native XRS transfer in the connected Xeris Wallet (signTransaction). The wallet shows the
+   sender, recipient and exact amount in its own approval window and returns the signed transfer; it does
+   not submit it. BOUNTY's server checks it (sender, recipient, exact amount, signature) and submits it, so a
+   transfer is never on the network without being recorded. A wallet on the other Xeris network
+   (`otherNetworkHosts`) is stopped first. Returns { signature, signedTransaction, from }. */
+export async function signXrsTransfer({ to, lamports, expectFrom = null, otherNetworkHosts = [], blockhashFn }) {
   if (!provider) provider = await waitForProvider(1500);
   if (!provider) throw new Error('Xeris Wallet not found. Install it, refresh, and try again.');
-  if (!provider.signAndSendTransaction) throw new Error('This wallet cannot send transactions. Update the Xeris Wallet.');
+  if (!provider.signTransaction) throw new Error('This wallet cannot sign transfers. Update the Xeris Wallet.');
   if (state.status !== 'connected' && state.status !== 'wrong-network') await connect();
   const from = state.address;
   if (!from) throw new Error('Connect your Xeris Wallet first.');
-  if (expectFrom && from !== expectFrom) throw new Error(`Switch your Xeris Wallet to ${shortAddr(expectFrom)} before sending.`);
+  if (expectFrom && from !== expectFrom) throw new Error(`Your Xeris Wallet is on ${shortAddr(from)}. Switch it to ${shortAddr(expectFrom)} (the account you are signed in with) and try again.`);
   if (otherNetworkHosts.length && provider.getRpcUrl) {
     let host = null; try { host = new URL(await provider.getRpcUrl()).hostname; } catch (e) { host = null; }
-    if (host && otherNetworkHosts.includes(host)) throw new Error(`Your Xeris Wallet is on a different network (${host}). Switch it to the network BOUNTY uses, then try again.`);
+    if (host && otherNetworkHosts.includes(host)) throw new Error(`Your Xeris Wallet is on a different network (${host}). Switch it to Mainnet, then try again.`);
   }
   const { buildTransferTx } = await import('./xeristx.js');
-  const tx = await buildTransferTx({ from, to, lamports, blockhash: await blockhashFn() });
-  const out = await provider.signAndSendTransaction(tx);
-  let sig = out && (out.signature ?? out);
-  if (sig && typeof sig !== 'string') sig = b58(Uint8Array.from(sig.data || sig));
-  if (!sig || !/^[1-9A-HJ-NP-Za-km-z]{43,100}$/.test(sig)) throw new Error('The wallet did not return a transaction signature.');
-  return { signature: sig, from };
+  const unsigned = buildTransferTx({ from, to, lamports, blockhash: await blockhashFn() });
+  const out = await provider.signTransaction(unsigned);
+  const signature = out && out.signature, signedTransaction = out && out.signedTransaction;
+  if (typeof signature !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{43,100}$/.test(signature) || typeof signedTransaction !== 'string') throw new Error('The wallet did not return a signed transfer.');
+  return { signature, signedTransaction, from };
 }

@@ -1,35 +1,35 @@
-/* Xeris native XRS transfer, built exactly like xeris-sdk 4.0.0 (XerisDApp.transferXrs):
-   bincode instruction = u32 LE variant (NativeTransfer = 11) + string(from) + string(to) + u64 LE lamports,
-   strings as u64 LE length + UTF-8 bytes. Wrapped in a legacy transaction with the all-zero program id,
-   the wallet as fee payer and sole signer. The wallet signs and submits; no keys ever touch this site. */
-import { Buffer } from 'buffer';
+/* Unsigned native XRS transfer, byte-for-byte what the official Xeris Wallet 1.2.1 builds itself
+   (lib/transaction.mjs buildNativeTransfer). The wallet decodes it, shows the sender, recipient and exact
+   amount in its own approval window, and returns { signature, signedTransaction }. Nothing is sent until
+   BOUNTY's server has checked the signed transfer and submits it. */
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-const NATIVE_TRANSFER = 11;
-const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0, 0); return b; };
-const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n), 0); return b; };
-const str = (s) => { const bytes = Buffer.from(String(s), 'utf8'); return Buffer.concat([u64(bytes.length), bytes]); };
-
-export function encodeNativeTransfer(from, to, lamports) {
-  const n = BigInt(lamports);
-  if (n <= 0n || n >= 2n ** 64n) throw new Error('Invalid amount.');
-  return Buffer.concat([u32(NATIVE_TRANSFER), str(from), str(to), u64(n)]);
+export function b58decode(str) {
+  let n = 0n;
+  for (const c of str) { const i = B58.indexOf(c); if (i < 0) throw new Error('Invalid address.'); n = n * 58n + BigInt(i); }
+  const out = [];
+  while (n > 0n) { out.unshift(Number(n & 255n)); n >>= 8n; }
+  for (const c of str) { if (c === '1') out.unshift(0); else break; }
+  return Uint8Array.from(out);
 }
 
-/* blockhash from the node may be hex or base58 */
-export async function normaliseBlockhash(raw) {
-  const { PublicKey } = await import('@solana/web3.js');
-  if (/^[0-9a-f]{64}$/i.test(raw)) return new PublicKey(Buffer.from(raw, 'hex')).toBase58();
-  return new PublicKey(raw).toBase58();
-}
+const concat = (...parts) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+const u64 = (v) => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(v), true); return b; };
+const str = (v) => { const b = new TextEncoder().encode(v); return concat(u64(b.length), b); };
+const compact = (n) => (n < 128 ? Uint8Array.of(n) : Uint8Array.of(128 | (n & 127), n >> 7));
+const toB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 
-export async function buildTransferTx({ from, to, lamports, blockhash }) {
-  const { Transaction, TransactionInstruction, PublicKey } = await import('@solana/web3.js');
-  const payer = new PublicKey(from);
-  new PublicKey(to);   // throws on an invalid recipient address
-  const ix = new TransactionInstruction({ keys: [{ pubkey: payer, isSigner: true, isWritable: true }], programId: new PublicKey(Buffer.alloc(32)), data: encodeNativeTransfer(from, to, lamports) });
-  const tx = new Transaction();
-  tx.recentBlockhash = await normaliseBlockhash(blockhash);
-  tx.feePayer = payer;
-  tx.add(ix);
-  return tx;
+export function buildTransferTx({ from, to, lamports, blockhash }) {
+  if (!/^[0-9a-f]{64}$/.test(blockhash)) throw new Error('The network returned an invalid blockhash. Try again.');
+  if (from === to) throw new Error('The sender and recipient are the same address.');
+  const amount = BigInt(lamports);
+  if (amount <= 0n) throw new Error('Invalid amount.');
+  const signer = b58decode(from);
+  if (signer.length !== 32) throw new Error('Invalid sender address.');
+  if (b58decode(to).length !== 32) throw new Error('Invalid recipient address.');
+  const data = concat(Uint8Array.of(11, 0, 0, 0), str(from), str(to), u64(amount));
+  const hash = Uint8Array.from(blockhash.match(/../g), (h) => parseInt(h, 16));
+  const wire = concat(Uint8Array.of(1), new Uint8Array(64), Uint8Array.of(1, 0, 1, 2), signer, new Uint8Array(32), hash,
+    Uint8Array.of(1, 1, 0), compact(data.length), data);
+  return toB64(wire);
 }

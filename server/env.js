@@ -24,6 +24,8 @@ export const ENV = {
   xeris: {
     enabled: flag(e.XERIS_PAYMENTS_ENABLED, false),
     explorerUrl: clean(e.XERIS_EXPLORER_URL).replace(/\/+$/, ''),
+    /* node that accepts signed transfers (POST /submit); derived from the explorer when unset */
+    rpcUrl: clean(e.XERIS_RPC_URL).replace(/\/+$/, ''),
     network: e.XERIS_NETWORK || 'xeris',
     minConfirmations: Math.max(1, Number(clean(e.XERIS_MIN_CONFIRMATIONS)) || 1),
   },

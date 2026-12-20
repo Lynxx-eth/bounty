@@ -7,7 +7,7 @@ import { $, $$, esc, toast, cubeTabs } from '../core/fx.js';
 import { icon } from '../core/icons.js';
 import { get, post, qs } from '../core/api.js';
 import { loadSession, onSession, requireSignIn, session, withStepUp } from '../core/session.js';
-import { payWithWallet, pendingTx, clearPendingTx } from '../core/pay.js';
+import { payWithWallet, walletCancelled } from '../core/pay.js';
 import { pill, money, testChip, when, day, bountyUrl, STATE_LABEL } from '../core/ui.js';
 import { act, modalForm, field, noteModal, eventsList, shortAddr } from '../core/widgets.js';
 import { towerScene } from '../three/tower.js';
@@ -134,7 +134,7 @@ async function payments() {
         const send = ['payout', 'refund'].includes(p.kind) && p.status === 'payout_pending' && p.method !== 'test' && !p.txHash;
         const walletPay = send && cfg.xerisPayments && p.expected.currency === 'XRS' && p.recipientWallet;
         const chainWait = p.method === 'xeris' && p.txHash && ['funding_pending', 'payout_pending'].includes(p.status);
-        const unrec = send && pendingTx(`payout:${p.ref}`);
+        const unrec = null;
         return `<div class="rowcard"><div class="top"><div class="who">${icon(p.kind === 'funding' ? 'wallet' : p.kind === 'refund' ? 'refresh' : 'coin')}<b>${esc(p.kind)} · ${money(p.expected)}</b>${p.isTest ? testChip() : ''}</div>${pill(p.status)}</div>
           <div class="meta"><span><a href="${bountyUrl(p.bounty.ref)}" style="color:inherit">${esc(p.bounty.title)}</a></span>${p.recipientName ? `<span>to ${esc(p.recipientName)}</span>` : ''}${p.payerName ? `<span>from ${esc(p.payerName)}</span>` : ''}<span class="mono-s">${esc(p.ref)}</span><span>${when(p.updatedAt)}</span></div>
           <span class="label-line ${p.isTest ? 'test' : ''}">${esc(p.label)}</span>
@@ -166,24 +166,20 @@ async function payments() {
         submit: (x) => post(`/admin/payments/${encodeURIComponent(b.dataset.send)}/record`, x) });
       if (d) { toast('Transfer recorded. Waiting for independent verification.', 'ok'); reload(2); }
     }; });
-    const record = (ref, sig) => withStepUp(() => post(`/admin/payments/${encodeURIComponent(ref)}/record`, { method: 'xeris', txHash: sig.signature, payerWallet: sig.from }));
+    const record = (ref, sig) => withStepUp(() => post(`/admin/payments/${encodeURIComponent(ref)}/record`, { method: 'xeris', signedTransaction: sig.signedTransaction, txHash: sig.signature, payerWallet: sig.from }));
     $$('[data-wp]', el).forEach((b) => { b.onclick = async () => {
       const ref = b.dataset.wp;
       const ok = await modalForm({ title: 'Pay with Xeris Wallet', ic: 'wallet', cta: 'Open wallet',
-        intro: `Your Xeris Wallet will ask you to approve sending exactly <b>${esc(b.dataset.amt)}</b> to <span class="mono-s">${esc(b.dataset.to)}</span>${cfg.treasuryWallet ? ` from the treasury <span class="mono-s">${esc(shortAddr(cfg.treasuryWallet))}</span>` : ''}. Once it is sent, BOUNTY checks the Xeris network and marks it paid only on an exact match. No key ever leaves your wallet.`,
+        intro: `Your Xeris Wallet will ask you to approve sending exactly <b>${esc(b.dataset.amt)}</b> to <span class="mono-s">${esc(b.dataset.to)}</span>${cfg.treasuryWallet ? ` from the treasury <span class="mono-s">${esc(shortAddr(cfg.treasuryWallet))}</span>` : ''}. BOUNTY checks the signed transfer, sends it to the Xeris network, and marks it paid only on an exact, confirmed match. No key ever leaves your wallet.`,
         fields: '', submit: () => withStepUp(() => post(`/admin/payments/${encodeURIComponent(ref)}/record`, { method: 'xeris', dryRun: true })) });
       if (!ok) return;
       b.disabled = true; b.setAttribute('aria-busy', 'true');
       let sig;
-      try { sig = await payWithWallet({ slot: `payout:${ref}`, to: b.dataset.to, units: b.dataset.units, expectFrom: cfg.treasuryWallet || null }); }
-      catch (e) { toast(e.message || 'The wallet did not send the transfer.', 'bad', 8000); b.disabled = false; b.removeAttribute('aria-busy'); return; }
-      try { await record(ref, sig); clearPendingTx(`payout:${ref}`); toast('Sent. Checking the Xeris network now.', 'ok'); }
-      catch (e) { toast(`Sent, but recording failed: ${e.message}. Press "Record sent transfer" to retry. Do not send again.`, 'bad', 8000); }
+      try { sig = await payWithWallet({ to: b.dataset.to, units: b.dataset.units, expectFrom: cfg.treasuryWallet || null }); }
+      catch (e) { toast(walletCancelled(e) ? 'Cancelled in the wallet. Nothing was sent.' : (e.message || 'The wallet did not sign the transfer.'), 'bad', 8000); b.disabled = false; b.removeAttribute('aria-busy'); return; }
+      try { await record(ref, sig); toast('Recorded and sent to the Xeris network. Checking for confirmation.', 'ok'); }
+      catch (e) { toast(`Not sent: ${e.message}. Nothing left the treasury; you can try again.`, 'bad', 9000); }
       reload(2); reload(0);
-    }; });
-    $$('[data-unrec]', el).forEach((b) => { b.onclick = async () => {
-      const ref = b.dataset.unrec, sig = pendingTx(`payout:${ref}`);
-      if (await act(b, () => record(ref, sig), 'Recorded. Checking the Xeris network now.')) { clearPendingTx(`payout:${ref}`); reload(2); reload(0); }
     }; });
     $$('[data-rc]', el).forEach((b) => { b.onclick = async () => {
       if (await act(b, async () => { const r = await post(`/payments/${encodeURIComponent(b.dataset.rc)}/recheck`); if (['funding_pending', 'payout_pending'].includes(r.payment.status)) throw new Error('Not confirmed yet. See History for the latest check.'); return r; }, 'Confirmed on the Xeris network.')) { reload(2); reload(0); }
