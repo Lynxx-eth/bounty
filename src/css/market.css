@@ -40,9 +40,9 @@
 /* ---------- modal ---------- */
 .modal-bg { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(2, 4, 10, .7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transition: opacity .3s; }
 .modal-bg.open { opacity: 1; }
-.modal { position: relative; width: min(460px, 100%); max-height: calc(100svh - 32px); overflow: auto; padding: 30px; border-radius: 26px; background: linear-gradient(160deg, #0d2463, #040a1a 70%); border: 1px solid var(--line-2);
+.modal-bg .modal { position: relative; left: auto; top: auto; z-index: auto; opacity: 1; visibility: visible; width: min(460px, 100%); max-height: calc(100svh - 32px); overflow: auto; padding: 30px; border-radius: 26px; background: linear-gradient(160deg, #0d2463, #040a1a 70%); border: 1px solid var(--line-2);
   box-shadow: 0 40px 120px rgba(0, 0, 0, .6), var(--glow); transform: translateY(24px) scale(.96); transition: transform .5s var(--spring); }
-.modal.wide { width: min(640px, 100%); }
+.modal-bg .modal.wide { width: min(640px, 100%); }
 .modal-bg.open .modal { transform: none; }
 .modal h3 { font-size: 26px; margin: 0 0 10px; text-transform: none; }
 .modal .x { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }

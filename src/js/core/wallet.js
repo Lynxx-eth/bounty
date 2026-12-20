@@ -173,9 +173,10 @@ export function explorerLink(sig) {
 
 /* Send native XRS from the connected Xeris Wallet. The wallet shows its own approval popup, signs and
    submits; this site never sees a key. `blockhashFn` returns a recent blockhash from the network the
-   server verifies on, and `networkHost` (if known) must match the wallet's RPC host, so testnet XRS
-   can never be passed off as a real payment. Returns { signature, from }. */
-export async function sendXrs({ to, lamports, expectFrom = null, networkHost = null, blockhashFn }) {
+   server verifies on. A wallet whose RPC host belongs to the other Xeris network (`otherNetworkHosts`)
+   is stopped before sending; the server check is the real guard, since a transfer on the wrong network
+   never appears in the verifying explorer and so is never marked paid. Returns { signature, from }. */
+export async function sendXrs({ to, lamports, expectFrom = null, otherNetworkHosts = [], blockhashFn }) {
   if (!provider) provider = await waitForProvider(1500);
   if (!provider) throw new Error('Xeris Wallet not found. Install it, refresh, and try again.');
   if (!provider.signAndSendTransaction) throw new Error('This wallet cannot send transactions. Update the Xeris Wallet.');
@@ -183,9 +184,9 @@ export async function sendXrs({ to, lamports, expectFrom = null, networkHost = n
   const from = state.address;
   if (!from) throw new Error('Connect your Xeris Wallet first.');
   if (expectFrom && from !== expectFrom) throw new Error(`Switch your Xeris Wallet to ${shortAddr(expectFrom)} before sending.`);
-  if (networkHost && provider.getRpcUrl) {
+  if (otherNetworkHosts.length && provider.getRpcUrl) {
     let host = null; try { host = new URL(await provider.getRpcUrl()).hostname; } catch (e) { host = null; }
-    if (host && host !== networkHost) throw new Error(`Your wallet is on a different network (${host}) from the one BOUNTY verifies on (${networkHost}). Switch networks in the wallet.`);
+    if (host && otherNetworkHosts.includes(host)) throw new Error(`Your Xeris Wallet is on a different network (${host}). Switch it to the network BOUNTY uses, then try again.`);
   }
   const { buildTransferTx } = await import('./xeristx.js');
   const tx = await buildTransferTx({ from, to, lamports, blockhash: await blockhashFn() });

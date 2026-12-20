@@ -14,6 +14,13 @@ import * as M from './services/me.js';
 import { getSettings, currencyMap, bountyByRef } from './services/common.js';
 import { audit } from './lib/util.js';
 
+/* public Xeris endpoints, from the official explorer (explorer.xerisweb.com/network.mjs).
+   A wallet on one network must not pay a deployment that verifies on the other. */
+const KNOWN_XERIS = [
+  { network: 'mainnet', hosts: ['explorer-api.xerisweb.com', 'mainnetrpc.xerisweb.com'] },
+  { network: 'testnet', hosts: ['138.197.116.81'] },
+];
+
 const r = router();
 const ok = (data = {}) => ({ ok: true, ...data });
 
@@ -26,7 +33,9 @@ r.get('/config', async ({ db }) => {
   return ok({
     demo: ENV.demo, demoAccounts: ENV.demo ? Object.keys(DEMO_ACCOUNTS) : [], testPayments: ENV.testPayments,
     xerisPayments: ENV.xeris.enabled && !!ENV.xeris.explorerUrl, xerisNetwork: ENV.xeris.network,
-    xerisExplorerHost: (() => { try { return ENV.xeris.explorerUrl ? new URL(ENV.xeris.explorerUrl).hostname : null; } catch (e) { return null; } })(), persistent: db.persistent, dbKind: db.kind,
+    xerisExplorerHost: (() => { try { return ENV.xeris.explorerUrl ? new URL(ENV.xeris.explorerUrl).hostname : null; } catch (e) { return null; } })(),
+    xerisOtherNetworkHosts: (() => { let h = null; try { h = new URL(ENV.xeris.explorerUrl).hostname; } catch (e) { /* none */ } return KNOWN_XERIS.filter((k) => k.hosts.every((x) => x !== h)).flatMap((k) => k.hosts); })(),
+    persistent: db.persistent, dbKind: db.kind,
     feeBps: Number(s.fee_bps), feePolicy: s.fee_policy, treasuryWallet: await P.treasuryWallet(db) || null,
     categories: cats.map((c) => ({ id: c.id, name: c.name, description: c.description, hue: c.hue, icon: c.icon, isSecurity: c.is_security, active: c.active })),
     currencies: curs, methodLabels: P.METHOD_LABEL, allowedUploads: F.ALLOWED_EXT, maxUploadMb: ENV.maxUploadBytes / 1024 / 1024,

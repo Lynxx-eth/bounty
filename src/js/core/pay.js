@@ -23,7 +23,7 @@ export async function payWithWallet({ slot, to, units, expectFrom = null }) {
   const cfg = session().config || {};
   if (!cfg.xerisPayments) throw new Error('Xeris wallet payments are not enabled on this deployment.');
   const r = await sendXrs({
-    to, lamports: BigInt(units), expectFrom, networkHost: cfg.xerisExplorerHost,
+    to, lamports: BigInt(units), expectFrom, otherNetworkHosts: cfg.xerisOtherNetworkHosts || [],
     blockhashFn: async () => (await get('/xeris/blockhash')).blockhash,
   });
   const o = readPending(); o[slot] = { ...r, to, units: String(units), at: Date.now() }; writePending(o);

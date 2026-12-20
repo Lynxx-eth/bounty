@@ -42,7 +42,7 @@ has its own copy. Never use preview mode for real money.
 | `ADMIN_WALLETS` | Comma-separated bootstrap admins, promoted when they sign in (logged). Keep it short; add other admins by invitation. To revoke a listed admin, remove them from this list too. | empty |
 | `TREASURY_WALLET` | Treasury address for real funding and payouts (can also be set in Admin → Settings) | empty → real funding closed |
 | `XERIS_PAYMENTS_ENABLED` | `1` turns on "Pay with Xeris Wallet" and automatic on-chain confirmation | off |
-| `XERIS_EXPLORER_URL` | Explorer API base used to confirm transfers. **Must be the mainnet explorer** for real money (testnet is `http://138.197.116.81:50008`, for trials only) | empty |
+| `XERIS_EXPLORER_URL` | Explorer **API** base used to confirm transfers. Mainnet: `https://explorer-api.xerisweb.com` (the API behind explorer.xerisweb.com). Testnet, trials only: `http://138.197.116.81:50008` | empty |
 | `XERIS_NETWORK`, `XERIS_MIN_CONFIRMATIONS` | Network name and confirmations | `xeris`, `1` |
 
 ### Xeris wallet payments and automatic confirmation
@@ -56,8 +56,9 @@ has its own copy. Never use preview mode for real money.
   signature, sender, recipient, exact amount (integer base units), native-transfer type, confirmed status
   and confirmation depth all match. Anything else stays pending and is noted in the payment history;
   a mismatch or failure alerts the admins. Pages re-check pending transfers on their own.
-- **Network guard:** the wallet's RPC host must match the explorer host, so a wallet on testnet
-  cannot pay a mainnet deployment. Confirm the mainnet explorer URL with the Xeris team before launch.
+- **Network guard:** a wallet whose RPC host belongs to the other Xeris network is stopped before sending.
+  The server check is the real guard: a transfer on the wrong network never appears in the verifying
+  explorer, so it is never marked paid.
 - **Safety nets:** a sent-but-unrecorded signature is kept in the browser so it is recorded, not sent
   twice. Admins cannot send a payout they receive. Automated escrow remains Planned.
 
